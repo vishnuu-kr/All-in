@@ -2,20 +2,22 @@ import React, { useEffect, useRef, useState } from 'react'
 import { asset, sound } from './sound'
 
 // An unmarked card tracks the physical deal without generating ranks or asking for input.
-function Flip({ show, delay, deal, changed }) {
-  const [motion] = useState({ changed, delay, deal })
+function Flip({ show, delay, deal, changed, instant }) {
+  const [motion] = useState({ changed, delay, deal, instant })
   useEffect(() => {
     if (!motion.changed && !motion.deal) return
     const timer = setTimeout(
       () => sound('flip'),
-      matchMedia('(prefers-reduced-motion: reduce)').matches ? motion.delay * 0.22 : motion.delay + 155,
+      motion.instant || matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? motion.delay * 0.12
+        : motion.delay + 155,
     )
     return () => clearTimeout(timer)
   }, [motion])
   return (
     <span
       className={'flip ' + (motion.changed ? 'turnOver' : 'arrive')}
-      style={{ animationDelay: motion.delay + 'ms' }}
+      style={{ animationDelay: motion.delay + 'ms', '--flip-delay': motion.delay + 'ms' }}
     >
       <span className={'surface ' + (show ? 'dealt' : 'reverse')}>
         <img alt="" src={asset('/mark.svg')} />
@@ -30,7 +32,7 @@ function Flip({ show, delay, deal, changed }) {
     </span>
   )
 }
-export function Board({ g, event }) {
+export function Board({ g, event, instant }) {
   const complete = g.phase === 'showdown' || (g.phase === 'done' && g.pots.some((p) => p.eligible.length > 1))
   const count = complete ? 5 : [0, 3, 4, 5][g.street]
   const previous = useRef(count)
@@ -47,6 +49,7 @@ export function Board({ g, event }) {
             <Flip
               key={String(show)}
               show={show}
+              instant={instant}
               deal={event?.type === 'deal'}
               changed={show !== i < start}
               delay={

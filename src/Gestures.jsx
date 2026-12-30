@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react'
+import { art } from './art'
 import { sound } from './sound'
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -8,7 +9,7 @@ const buzz = (ms) => {
 const holdTime = 480
 
 // Pointer and keyboard holds use one timer and one cancellation path.
-export function Hold({ children, label, className, disabled, onCommit, onTap, remaining }) {
+export function Hold({ children, label, className, disabled, onCommit, onTap, remaining, amount }) {
   const ref = useRef()
   const pending = useRef()
   function cancel() {
@@ -61,14 +62,17 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, re
     else if (!reduced())
       current.el.animate([{ scale: '0.965' }, { scale: '1.025' }, { scale: '1' }], { duration: 180 })
   }
+  const digits = amount?.length || 0
+  const long = digits >= 5
+  const stacked = digits >= 7
   return (
     <button
       ref={ref}
       disabled={disabled}
-      className={'hold ' + className}
+      className={'hold ' + className + (long ? ' long' : '') + (stacked ? ' stacked' : '')}
       aria-label={label}
       aria-description="Hold for half a second to confirm"
-      style={{ '--hold': holdTime + 'ms' }}
+      style={{ '--hold': holdTime + 'ms', '--amount-digits': digits }}
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary) return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -104,7 +108,10 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, re
       }}
     >
       <span className="fill" aria-hidden="true" />
-      <span className="command">{children}</span>
+      <span className="command">
+        {children}
+        {amount && <span className="amount">{amount}</span>}
+      </span>
       <span className="holdHint" aria-hidden="true">
         <i />
         Hold
@@ -117,7 +124,63 @@ const middle = (el) => {
   const box = el.getBoundingClientRect()
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
 }
-// The rack stays on the table. Only the selected stack and the pot ring respond to travel.
+// Use the same screen coordinates for the pickup, release and launch.
+function pickup(g) {
+  if (reduced() || g.app.dataset.instant === 'true') return
+  const tokens = [...g.app.querySelectorAll('.chips .token')]
+  g.carried = tokens.flatMap((el, i) => {
+    if (!g.all && g.i !== i) return []
+    const box = el.getBoundingClientRect()
+    const size = Math.min(85, box.width * (g.all ? 0.85 : 1.03))
+    const img = g.all ? el.cloneNode(true) : new Image()
+    if (!g.all) {
+      img.alt = ''
+      img.src = art(i, 1, true)
+    }
+    img.setAttribute('aria-hidden', 'true')
+    img.classList.add('carried')
+    img.style.width = Math.round(size) + 'px'
+    const source = { x: box.left + box.width * 0.5, y: box.top + box.height * 0.36 }
+    document.body.append(img)
+    return [{ img, source, size, i }]
+  })
+}
+function follow(g, dx, dy, progress) {
+  if (!g.carried) return
+  const near = Math.min(1, Math.hypot(dx, dy) / 60)
+  const aim = g.horizontal ? g.x + dx - 20 * near : g.x + dx
+  const height = g.y + dy - (g.horizontal ? 0 : (g.all ? 42 : 26) * near)
+  const clamp = (n, bound, size) => Math.min(bound - size / 2, Math.max(size / 2, n))
+  g.origins = {}
+  for (const { img, source, i, size } of g.carried) {
+    const spread = g.all ? (i - 2) * size * (0.73 - progress * 0.29) : 0
+    const arc = g.all ? Math.abs(i - 2) * 7 - 10 : 0
+    const x = clamp(source.x + (aim + spread - source.x) * near, innerWidth, size)
+    const y = clamp(source.y + (height + arc - source.y) * near, innerHeight, size)
+    const angle = g.all ? (i - 2) * 6 : Math.max(-26, Math.min(26, dx * 0.25)) + progress * 12
+    img.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle}deg)`
+    g.origins[i] = { x, y, size, angle }
+  }
+}
+function putBack(g, released) {
+  for (const { img, source } of g.carried || []) {
+    if (released || document.hidden || !img.animate) {
+      img.remove()
+      continue
+    }
+    const anim = img.animate(
+      [
+        { transform: img.style.transform },
+        {
+          transform: `translate3d(${source.x}px,${source.y}px,0) translate(-50%,-50%) scale(.87)`,
+          opacity: 0,
+        },
+      ],
+      { duration: 205, easing: 'cubic-bezier(.23,.7,.24,1)', fill: 'both' },
+    )
+    anim.oncancel = anim.onfinish = () => img.remove()
+  }
+}
 export function useRack({ preview, drop, add, allIn, busy }) {
   const current = useRef()
   const latest = useRef()
@@ -134,11 +197,12 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     g.halo?.remove()
     g.message?.remove()
     const complete = commit && g.ready && !latest.current.busy
+    putBack(g, complete)
     if (g.halo) {
       if (complete) {
         buzz(g.all ? 24 : 10)
-        if (g.all) latest.current.allIn()
-        else latest.current.drop(g.i)
+        if (g.all) latest.current.allIn(g.origins)
+        else latest.current.drop(g.i, g.origins)
       } else sound('press')
     } else if (commit && !g.repeating && !latest.current.busy) {
       if (!g.all) latest.current.add(g.el, g.i)
@@ -221,6 +285,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
       g.message.className = 'announcement dragMessage'
       g.message.append(document.createElement('b'), document.createElement('span'))
       g.app.querySelector('.arena').append(g.message)
+      pickup(g)
       sound('lift')
     }
     const { x, y } = g.target
@@ -232,6 +297,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     // movement still requires reaching the pot. Reversing disarms either path.
     const travel = g.all ? threshold : Math.min(86, Math.max(58, threshold * 0.65))
     const progress = Math.max(0, Math.min(1, along / travel))
+    follow(g, dx, dy, progress)
     const pushed = progress >= 1 && across < along * (g.all ? 0.95 : 0.55)
     const ready = pushed || (!g.all && distance <= 1)
     if (!reduced()) {

@@ -72,35 +72,38 @@ function hit(index, delay, offset, duration, speed, gain) {
   })
 }
 // A filtered rush followed by a low, short impact under the recorded chip sounds.
-function sweep() {
-  const t = context.currentTime
-  const buffer = context.createBuffer(1, Math.round(context.sampleRate * 0.53), context.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+let noise
+function sweep(span = 0.52, gain = 0.2, peak = 1900, delay = 0) {
+  const t = context.currentTime + delay
+  if (!noise) {
+    noise = context.createBuffer(1, Math.round(context.sampleRate * 0.65), context.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  }
   const src = context.createBufferSource()
-  src.buffer = buffer
+  src.buffer = noise
   const filter = context.createBiquadFilter()
   filter.type = 'bandpass'
   filter.frequency.setValueAtTime(180, t)
-  filter.frequency.exponentialRampToValueAtTime(1900, t + 0.38)
+  filter.frequency.exponentialRampToValueAtTime(peak, t + span * 0.71)
   const volume = context.createGain()
   volume.gain.setValueAtTime(0, t)
-  volume.gain.linearRampToValueAtTime(0.2, t + 0.33)
-  volume.gain.exponentialRampToValueAtTime(0.001, t + 0.52)
+  volume.gain.linearRampToValueAtTime(gain, t + span * 0.63)
+  volume.gain.exponentialRampToValueAtTime(0.001, t + span)
   src.connect(filter).connect(volume).connect(master)
-  src.start()
+  src.start(t, 0, span)
 }
-function impact() {
-  const t = context.currentTime
+function impact(strength = 1, delay = 0) {
+  const t = context.currentTime + delay
   const osc = context.createOscillator(),
     amp = context.createGain()
   osc.frequency.setValueAtTime(162, t)
   osc.frequency.exponentialRampToValueAtTime(49, t + 0.19)
   amp.gain.setValueAtTime(0.001, t)
-  amp.gain.exponentialRampToValueAtTime(0.32, t + 0.012)
+  amp.gain.exponentialRampToValueAtTime(0.32 * strength, t + 0.012)
   amp.gain.exponentialRampToValueAtTime(0.001, t + 0.31)
   osc.connect(amp).connect(master)
-  osc.start()
+  osc.start(t)
   osc.stop(t + 0.33)
 }
 export function sound(type) {
@@ -143,11 +146,15 @@ export function sound(type) {
       tap(0, 1.06 + Math.random() * 0.09)
       break
     case 'fold':
-      hit(2, 0.025, 0, 0.26, 0.81, 0.49)
-      hit(2, 0.13, 0, 0.24, 1.17, 0.38)
-      thud(0.36, 0.65, 0.17)
+      hit(2, 0.025, 0, 0.26, 0.86, 0.5)
+      sweep(0.26, 0.095, 3650, 0.078)
+      hit(2, 0.18, 0, 0.24, 1.22, 0.39)
+      thud(0.405, 0.67, 0.24)
+      thud(0.46, 0.89, 0.13)
       break
     case 'check':
+      impact(0.22, 0.056)
+      impact(0.28, 0.201)
       thud(0.055, 0.69, 0.4)
       thud(0.2, 0.79, 0.44)
       break
@@ -156,15 +163,23 @@ export function sound(type) {
       thud(0.037, 1.25, 0.19)
       break
     case 'call':
-      tap()
-      thud(0.19, 1.13)
-      tap(0.23, 0.88, 0.2)
+      tap(0, 1.07, 0.4)
+      sweep(0.255, 0.076, 1470)
+      thud(0.307, 1.13, 0.33)
+      tap(0.346, 0.88, 0.22)
       break
     case 'raise':
+      sweep(0.34, 0.13, 2230)
       tap(0, 0.91, 0.4)
       tap(0.045, 1.12, 0.24)
-      hit(1, 0.14, 0.03, 0.48, 1.18, 0.54)
+      hit(1, 0.28, 0.03, 0.44, 1.18, 0.52)
       thud(0.43, 0.72, 0.36)
+      break
+    case 'raiseLand':
+      impact(0.51)
+      thud(0, 0.76, 0.36)
+      tap(0.06, 1.21, 0.25)
+      tap(0.12, 1.02, 0.14)
       break
     case 'land':
       thud(0, 0.9, 0.24)
@@ -185,6 +200,8 @@ export function sound(type) {
       thud(0.43, 0.75, 0.43)
       tap(0.68, 1.14, 0.32)
       thud(0.76, 0.65, 0.37)
+      tap(0.915, 1.07, 0.27)
+      thud(1.04, 0.87, 0.3)
       break
     case 'win':
       sweep()

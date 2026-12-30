@@ -83,11 +83,13 @@ function Pot({ t, open }) {
           <span className="pool" />
           {!paying && (
             <span className="tableMirror">
-              {pile.slice(0, 5).map((i, n) => {
-                const [x, y] = columns[n]
+              {pile.slice(0, 6).map((i, n) => {
+                const [x, y] = columns[order[n]]
+                if (n === 3) return null
                 return (
                   <img
                     key={n}
+                    data-base={n}
                     alt=""
                     src={art(i, 1, true)}
                     style={{
@@ -213,7 +215,13 @@ function Announcement({ tx }) {
   const detail =
     type === 'win'
       ? after.wins.map((w) => after.players[w.i].name + ' +' + fmt(w.amount)).join(' · ')
-      : before.players[before.turn].name + (paid ? '  +' + fmt(paid) : '')
+      : before.players[before.turn].name +
+        (paid
+          ? ' · ' +
+            (type === 'raise' && before.price
+              ? 'to ' + fmt(before.players[before.turn].bet + paid)
+              : fmt(paid))
+          : '')
   return (
     <div className="announcement cue" role="status">
       <b>{titles[type].toUpperCase()}</b>
@@ -252,7 +260,7 @@ export function Table({ t, open }) {
   return (
     <main className="stage" ref={ref}>
       <div className="arena" data-count={offsets.length}>
-        <Board key={t.session + '-' + g.hand} g={g} event={event} />
+        <Board key={t.session + '-' + g.hand} g={g} event={event} instant={t.instant} />
         <Pot t={t} open={open} />
         {t.transition && <Announcement key={t.transition.type} tx={t.transition} />}
         {offsets.map((offset, n) => {
@@ -321,8 +329,8 @@ export function Controls({ t, open }) {
   const verb = g.price ? 'Raise' : 'Bet'
   const editing = amount !== null
   const valid = Number.isSafeInteger(+amount) && +amount >= min && +amount <= max
-  const allIn = (pushed = true) =>
-    act(canRaise ? { type: 'raise', amount: max, pushed } : { type: 'match', pushed })
+  const allIn = (origins) =>
+    act(canRaise ? { type: 'raise', amount: max, origins } : { type: 'match', origins })
   const allAllowed = canRaise || call === p?.stack
   const target = (i) => Math.min(max, (editing ? +amount : g.price) + g.chips[i])
   const rack = useRack({
@@ -345,13 +353,13 @@ export function Controls({ t, open }) {
             : 'Push up or drag to pot',
       ]
     },
-    drop(i) {
+    drop(i, origins) {
       const total = target(i)
       if (total < min) {
         addChip(null, i)
         return
       }
-      act({ type: 'raise', amount: total, colors: [i, ...colors], pushed: true })
+      act({ type: 'raise', amount: total, colors: [i, ...colors], origins })
     },
   })
   if (g.phase !== 'betting') return <Finish t={t} open={open} />
@@ -400,11 +408,8 @@ export function Controls({ t, open }) {
     if (valid) act({ type: 'raise', amount: +amount, colors })
     else if (!editing) act({ type: 'raise', amount: min })
   }
-  const totalLabel = valid
-    ? (+amount === max ? 'All in ' : verb + ' ') + fmt(+amount)
-    : +amount < min
-      ? 'Min ' + fmt(min)
-      : 'Max ' + fmt(max)
+  const totalVerb = valid ? (+amount === max ? 'All in' : verb) : +amount < min ? 'Min' : 'Max'
+  const totalAmount = fmt(valid ? +amount : +amount < min ? min : max)
   return (
     <section
       className={'controls' + (editing ? ' editing' : '')}
@@ -438,7 +443,11 @@ export function Controls({ t, open }) {
               data-selected={!!counts[i] || undefined}
             >
               <Chip i={i} value={v} count={[5, 7, 5, 6, 8][i]} />
-              {!!counts[i] && <span className="times">×{counts[i]}</span>}
+              {!!counts[i] && (
+                <span key={counts[i]} className="times">
+                  ×{counts[i]}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -446,7 +455,7 @@ export function Controls({ t, open }) {
           className="side all"
           aria-label="All in"
           disabled={!canRaise && call < p.stack}
-          onClick={() => allIn(false)}
+          onClick={() => allIn()}
         >
           <Zap fill="currentColor" />
           <span>All in</span>
@@ -534,11 +543,12 @@ export function Controls({ t, open }) {
             className="primary"
             disabled={!valid}
             onCommit={submit}
-            label={totalLabel}
+            label={totalVerb + ' ' + totalAmount}
+            amount={totalAmount}
             remaining={valid ? fmt(max - Number(amount)) : null}
           >
             <ChevronsUp />
-            {totalLabel}
+            {totalVerb}
           </Hold>
         </div>
       ) : (
@@ -549,15 +559,17 @@ export function Controls({ t, open }) {
           </Hold>
           <Hold
             className={'call' + (call === p.stack ? ' lastCall' : '')}
+            amount={call ? fmt(call) : null}
             label={call ? 'Call ' + fmt(call) : 'Check'}
             onCommit={() => act({ type: 'match' })}
           >
             <Check />
-            {call ? 'Call ' + fmt(call) : 'Check'}
+            {call ? 'Call' : 'Check'}
           </Hold>
           {canRaise && (
             <Hold
               className="primary"
+              amount={fmt(min)}
               label={verb}
               onTap={() => {
                 adjust(min)
@@ -566,7 +578,7 @@ export function Controls({ t, open }) {
               onCommit={submit}
             >
               <ChevronsUp />
-              {verb} {fmt(min)}
+              {min === max ? 'All in' : verb}
             </Hold>
           )}
         </div>

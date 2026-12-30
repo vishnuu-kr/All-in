@@ -22,6 +22,7 @@ async function drag(p, el, to, pic) {
   await p.mouse.down()
   await p.mouse.move(...to, { steps: 14 })
   if (pic) {
+    if (pic === 'swipe') assert.equal(await p.locator('.carried').count(), 5)
     await p.waitForTimeout(215)
     await shot(p, pic)
   }
@@ -107,7 +108,17 @@ try {
   assert.equal(await count(p), blinds)
   await click(p, 'Raise 700')
   assert.ok((await p.locator('.flight').count()) >= 2)
-  await p.waitForTimeout(185)
+  const height = p.viewportSize().height
+  const launch = await p
+    .locator('.flight')
+    .first()
+    .evaluate((el) => {
+      const frames = el.getAnimations()[0].effect.getKeyframes()
+      return frames.map((f) => new DOMMatrix(f.transform.split(' perspective')[0]).m42)
+    })
+  assert.ok(launch[0] - launch.at(-1) > height * 0.25, 'A raise must cross the table from the rack')
+  assert.ok(Math.min(...launch) < launch.at(-1), 'Chip bounces before settling')
+  await p.waitForTimeout(155)
   assert.match(await p.locator('.front').innerText(), /Alex/)
   await shot(p, 'betting')
   await front(p, 'Mia')
@@ -123,9 +134,11 @@ try {
   await p.mouse.down()
   await p.mouse.move(sx, sy - 94, { steps: 6 })
   await p.locator('[data-ready="true"]').waitFor()
+  assert.equal(await p.locator('.carried').count(), 1)
   await p.mouse.move(sx, sy - 24, { steps: 4 })
   await p.mouse.up()
   assert.equal(await count(p), blinds)
+  await p.locator('.carried').waitFor({ state: 'detached' })
   assert.equal(await p.locator('.pushTrail').count(), 0)
   await drag(p, chip, [sx, sy - 94], 'push')
   await front(p, 'Mia')

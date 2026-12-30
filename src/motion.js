@@ -46,8 +46,8 @@ function tableAction(root, tx) {
   const animations = []
   const folding = tx.type === 'fold'
   if (folding) {
-    const dx = (board.x - origin.x) * 0.67 - Math.min(82, innerWidth * 0.23)
-    const dy = (board.y - origin.y) * 0.76
+    const dx = (board.x - origin.x) * 0.82 - Math.min(82, innerWidth * 0.21)
+    const dy = (board.y - origin.y) * 0.71
     for (const [i, card] of [...cards.children].entries()) {
       const sign = i ? 1 : -1
       animations.push(
@@ -62,15 +62,24 @@ function tableAction(root, tx) {
               filter: 'brightness(1.3)',
             },
             {
-              translate: dx * 0.58 + 'px ' + dy * 0.39 + 'px',
-              rotate: -29 + sign * 11 + 'deg',
-              scale: 0.86,
-              offset: 0.56,
+              translate: dx * 0.38 - 19 + 'px ' + dy * 0.36 + 'px',
+              rotate: -28 + sign * 9 + 'deg',
+              scale: 0.97,
+              offset: 0.53,
               opacity: 1,
+              filter: 'brightness(1.15) drop-shadow(4px 14px 6px #000a)',
             },
-            { translate: dx + 'px ' + dy + 'px', rotate: -63 + sign * 17 + 'deg', scale: 0.48, opacity: 0 },
+            {
+              translate: dx * 0.88 + 'px ' + dy * 0.88 + 'px',
+              rotate: -60 + sign * 7 + 'deg',
+              scale: 0.69,
+              offset: 0.82,
+              opacity: 0.92,
+              filter: 'brightness(.88) drop-shadow(1px 2px 2px #0007)',
+            },
+            { translate: dx + 'px ' + dy + 'px', rotate: -65 + sign * 6 + 'deg', scale: 0.59, opacity: 0 },
           ],
-          { duration: 453, delay: i * 48, fill: 'both', easing: 'cubic-bezier(.38,0,.24,1)' },
+          { duration: 503, delay: i * 54, fill: 'both', easing: 'cubic-bezier(.38,0,.24,1)' },
         ),
       )
     }
@@ -89,6 +98,20 @@ function tableAction(root, tx) {
         { duration: 435 },
       ),
     )
+    for (const [i, card] of [...cards.children].entries()) {
+      animations.push(
+        card.animate(
+          [
+            { rotate: '0deg' },
+            { rotate: (i ? 5 : -4) + 'deg', offset: 0.15 },
+            { rotate: '0deg', offset: 0.32 },
+            { rotate: (i ? 7 : -6) + 'deg', offset: 0.47 },
+            { rotate: '0deg' },
+          ],
+          { duration: 430 },
+        ),
+      )
+    }
     for (let n = 0; n < 2; n++) {
       const ring = document.createElement('span')
       ring.className = 'knock'
@@ -138,22 +161,54 @@ function flash(point, delay, big) {
   )
 }
 
-// Set bets down against the near edge of the pile. The pot and actor stay readable.
-function slide(node, from, to, duration, delay, mode) {
+// The rack and the pot use renders with matching camera angles. Sample one
+// parabolic toss, then two damped bounces. The final frame is the actual puck.
+function fly(node, source, landing, duration, delay, mode, index, accent = false) {
   const payout = mode === 'win'
-  const dx = from.x - to.x,
-    dy = from.y - to.y
-  const length = Math.max(1, Math.hypot(dx, dy))
-  const distance = payout ? length : Math.min(length, mode === 'all' ? 40 : 24)
+  const big = mode === 'all' || payout
+  const sign = index % 2 ? 1 : -1
+  const phase = ((index * 37 + 13) % 31) / 31
+  // A full swipe can end right over the target. Keep enough height for a visible toss.
+  const distance = Math.max(
+    mode === 'all' ? Math.min(235, innerHeight * 0.31) : 0,
+    Math.hypot(landing.x - source.x, landing.y - source.y),
+  )
+  const rise =
+    Math.min(innerHeight * 0.16, (distance * 0.18 + 15) * (big ? 1.25 : mode === 'raise' ? 1 : 0.75)) *
+    (0.74 + phase * 0.4)
+  const spread = Math.min(innerWidth * 0.19, distance * 0.25) * (big ? 1 : mode === 'raise' ? 0.64 : 0.3)
+  const turn = (big ? 110 : 56) * sign * (0.65 + phase)
   const stamp = node.style.transform
-  const frames = Array.from({ length: 16 }, (_, i) => {
-    const t = i / 15
-    const progress = 1 - (1 - t) ** 2
-    const offset = (distance * (payout ? progress : 1 - progress)) / length
+  const baseSize = node.offsetWidth || 48
+  const ratio = Math.min(1.85, (source.size || baseSize) / baseSize)
+  const lane = Math.max(
+    baseSize * 0.43,
+    Math.min(
+      innerWidth - baseSize * 0.43,
+      (source.x + landing.x) / 2 + sign * spread * (0.45 + phase * 0.55),
+    ),
+  )
+  const bend = lane - (source.x + landing.x) / 2
+  const frames = Array.from({ length: 26 }, (_, i) => {
+    const t = i / 25
+    const u = Math.min(1, t / (payout ? 0.96 : 0.8))
+    const arc = 4 * u * (1 - u)
+    const bounce = i <= 20 || payout ? 0 : i < 24 ? [0, 0.9, 0.62, 0][i - 20] : i === 24 ? 0.24 : 0
+    const x = (landing.x - source.x) * (payout ? u : u - 1) + arc * bend
+    const y = (landing.y - source.y) * (payout ? u : u - 1) - arc * rise - bounce * (big ? 8 : 5)
+    const roll =
+      (source.angle || 0) * (1 - u) +
+      (big && index % 5 === 0 ? 360 * sign * u : turn * arc) +
+      sign * bounce * 5
+    const tilt = Math.sin(2 * Math.PI * u) * (big ? 43 : 25)
+    const scale = (payout ? 1 - 0.75 * u * u : 1 + (ratio - 1) * (1 - u)) + arc * (big ? 0.24 : 0.135)
     return {
-      transform: `translate3d(${dx * offset}px,${dy * offset}px,0) ${stamp}`,
-      opacity: payout ? Math.min(1, (1 - t) * 4) : Math.min(1, t * 5),
-      zIndex: i > 0 && i < 12 ? 100 + Math.floor(delay) : parseInt(node.style.zIndex) || 1,
+      transform:
+        `translate3d(${x}px,${y}px,0) perspective(380px) rotateX(${tilt}deg) rotateY(${sign * arc * 23}deg) rotate(${roll}deg) scale(${scale}) ${stamp}`.trim(),
+      opacity: payout
+        ? Math.min(1, (1 - t) * 5)
+        : (accent ? Math.min(1, (1 - t) * 5) : 1) * (source.angle != null ? 1 : Math.min(1, t * 12)),
+      zIndex: (payout ? i > 0 : i < 20) ? 100 + index : parseInt(node.style.zIndex) || 1,
     }
   })
   node.classList.add('flight')
@@ -174,9 +229,9 @@ function transfer(root, tx) {
   const targets = []
   const counters = []
   const extras = []
-  const duration = win ? 510 : all ? 435 : tx.type === 'raise' ? 325 : 270
-  const intro = win ? 310 : all && !tx.pushed ? 105 : 0
-  const stagger = win ? 440 : all ? 475 : tx.type === 'raise' ? 163 : 86
+  const duration = win ? 565 : all ? 560 : tx.type === 'raise' ? 455 : 385
+  const intro = win ? 280 : all && !tx.origins ? 130 : 0
+  const stagger = win ? 445 : all ? 510 : tx.type === 'raise' ? 178 : 100
   const end = intro + duration + stagger
   if (big) {
     const bloom = root.querySelector('.pool')
@@ -218,7 +273,7 @@ function transfer(root, tx) {
         limit += wins[++index].amount
       const target = targets[index]
       const dest = { x: target.x + (Math.random() - 0.5) * 26, y: target.y + (Math.random() - 0.5) * 20 }
-      animations.push(slide(chip, dest, from, duration, intro + fraction * stagger, tx.type))
+      animations.push(fly(chip, from, dest, duration, intro + fraction * stagger, tx.type, i))
     })
     counters.push([pot, start, 0])
   } else {
@@ -231,14 +286,21 @@ function transfer(root, tx) {
       pile.prepend(under)
       extras.push(under)
     })
-    const tray = Array.from(document.querySelectorAll('.chips .token'), midpoint)
+    const rack = [...root.closest('.app').querySelectorAll('.chips .token')]
+    const tray = rack.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.34, size: r.width }
+    })
+    const used = new Set()
+    const mirrors = [...pile.querySelectorAll('[data-base]')]
+    const origins = Object.values(tx.origins || {})
+    const release = origins.length === 1 ? origins[0] : null
     const count = Math.max(newChips.length, all ? 32 : tx.type === 'raise' ? 5 : 2)
     // A short stack can still make an all-in splash. Extra accents disappear under the pile.
-    const accents = count - newChips.length
     for (let i = 0; i < count; i++) {
       const delay = intro + (i / Math.max(1, count - 1)) * stagger
-      const real = i >= accents
-      const chip = real ? newChips[i - accents] : new Image()
+      const real = i < newChips.length
+      const chip = real ? newChips[i] : new Image()
       const color = real ? Number(chip.dataset.color) : all ? i % 5 : tx.arrivals[i % tx.arrivals.length]
       if (!real) {
         chip.className = 'puck extra'
@@ -247,11 +309,40 @@ function transfer(root, tx) {
         pile.append(chip)
         extras.push(chip)
       }
-      const animation = slide(chip, tray[color] || midpoint(actor), midpoint(chip), duration, delay, tx.type)
+      const startPoint =
+        (i === 0 ? release : null) ||
+        (origins.length > 1 && tx.origins[color]) ||
+        tray[color] ||
+        midpoint(actor)
+      const animation = fly(chip, startPoint, midpoint(chip), duration, delay, tx.type, i, !real)
       if (!real) animation.onfinish = () => chip.remove()
+      if (!used.has(color) && rack[color]) {
+        used.add(color)
+        animations.push(
+          rack[color].animate(
+            [
+              { translate: '0 0' },
+              { translate: '0 4px', scale: '.93', offset: 0.21 },
+              { translate: '0 -3px', scale: '1.035', offset: 0.55 },
+              { translate: '0 0', scale: '1' },
+            ],
+            { duration: 235, delay },
+          ),
+        )
+      }
+      const reflection = mirrors.find((m) => +m.dataset.base === retained + i)
+      if (real && reflection)
+        animations.push(
+          reflection.animate([{ opacity: 0 }, { opacity: 1 }], {
+            delay: delay + duration * 0.76,
+            duration: 85,
+            fill: 'backwards',
+          }),
+        )
       animations.push(animation)
     }
-    impact(center, big, intro + duration * 0.84)
+    impact(center, big, intro + duration * 0.8)
+    if (tx.type === 'raise') flash(center, end - 134, false)
     if (all) {
       impact(center, true, end - 95)
       pot.parentElement.animate(
@@ -268,18 +359,24 @@ function transfer(root, tx) {
       ],
     )
   }
-  const land = intro + duration * 0.77
+  const land = intro + duration * (win ? 0.85 : 0.8)
   let frame
   function tick() {
     const elapsed = animations.at(-1)?.currentTime ?? 0
     const progress = Math.max(0, Math.min(1, (elapsed - land) / (end - land)))
-    for (const [node, a, b] of counters) node.textContent = fmt(Math.round(a + (b - a) * progress))
+    for (const [node, a, b] of counters) {
+      const value = fmt(Math.round(a + (b - a) * progress))
+      if (node.textContent !== value) {
+        if (node === pot) node.style.setProperty('--digits', value.length)
+        node.textContent = value
+      }
+    }
     if (progress < 1) frame = requestAnimationFrame(tick)
   }
   frame = requestAnimationFrame(tick)
   const hit = setTimeout(
     () => {
-      sound(big ? 'impact' : 'land')
+      sound(big ? 'impact' : tx.type === 'raise' ? 'raiseLand' : 'land')
       const node = win ? actor.querySelector('.profile') : pot
       node.animate(
         [
@@ -297,6 +394,7 @@ function transfer(root, tx) {
   const finish = () => {
     if (active) {
       for (const [node, , final] of counters) node.textContent = fmt(final)
+      pot.style.setProperty('--digits', fmt(win ? start : start + tx.paid).length)
       active = false
       tx.settle()
     }

@@ -26,6 +26,7 @@ import { asset, audible, setAudio, prime, sound } from './sound'
 import './tokens.css'
 import './style.css'
 import './studio.css'
+import './interaction.css'
 import { Lobby, Ranks, usePrefs, usePage, useAwake } from './Lobby'
 
 function NumberField({ value, onChange, ...attrs }) {
@@ -446,7 +447,7 @@ function App() {
                 <img src={asset('/mark.svg')} alt="" />
                 All In
               </button>
-              <div className="info">
+              <div className="info" style={{ '--blind-digits': fmt(g.small).length + fmt(g.big).length + 3 }}>
                 <span>
                   Hand <b>#{g.hand}</b>
                 </span>

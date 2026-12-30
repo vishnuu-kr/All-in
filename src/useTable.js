@@ -100,7 +100,7 @@ export function useTable(notify, hide, instant = false) {
           type,
           paid,
           settle,
-          pushed: action.pushed,
+          origins: action.origins,
         }
         // The last fold has two beats, but is still just one undoable action.
         if (type === 'win' && action.type === 'fold') {
@@ -131,6 +131,7 @@ export function useTable(notify, hide, instant = false) {
   const showing = transition && transition.type !== 'win' ? transition.before : game
   return {
     game: showing,
+    instant,
     saved,
     settle,
     session: session.current,

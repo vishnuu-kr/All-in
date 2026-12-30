@@ -26,7 +26,7 @@ Game history, the betting round, the pile, balances and the last undo are saved 
 
 - Switch **Show avatars** off from New game, Settings, or the table menu. Names, positions and balances remain visible. The choice persists on this device.
 - Adjust effects volume in Settings, or mute using the speaker. Enable **Quick turns** for immediate handoffs.
-- Push a chip to fill the pot ring. The rack stays in place while you swipe. Release to submit or pull back to cancel.
+- Push a chip to fill the pot ring. The selected chip follows your finger. Swiping the bar lifts all five stacks. Release when armed to send chips into the pot or pull back to cancel.
 - While editing, undo the last chip or use Min, ½ pot, ¾ pot or Pot. Raises use the pot after the call, rounded down to a whole chip, adjusted to the legal range. The hold button previews the remaining stack.
 
 ## Installable version
