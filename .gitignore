@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.rooms/
+.qa/
+.agents/
+taste/
+skills-lock.json
+All-In.zip
+All-In.html
+previews/
+.env
+.env.*
+

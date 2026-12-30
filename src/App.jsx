@@ -1,0 +1,560 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Plus,
+  Users,
+  History,
+  Ellipsis,
+  X,
+  ChevronRight,
+  BookOpen,
+  Trash2,
+  Check,
+  Coins,
+  Minus,
+  Layers,
+  House,
+  ChartNoAxesColumn,
+  Settings2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
+import { format as fmt, streets, validAmount } from './game'
+import { Table, Controls, Chip, Face, position } from './Table'
+import { initial, useTable } from './useTable'
+import { asset, audible, setAudio, prime } from './sound'
+import './tokens.css'
+import './style.css'
+import './studio.css'
+import { Lobby, Ranks, usePrefs, usePage, useAwake } from './Lobby'
+
+function NumberField({ value, onChange, ...attrs }) {
+  return (
+    <input
+      {...attrs}
+      type="text"
+      inputMode="numeric"
+      value={value}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 9))}
+    />
+  )
+}
+function Setup({ t }) {
+  const [stack, setStack] = useState(10000)
+  const [small, setSmall] = useState(t.game?.small || 50)
+  const [big, setBig] = useState(t.game?.big || 100)
+  const [chips, setChips] = useState(t.game?.chips || initial.chips)
+  const [players, setPlayers] = useState(
+    (t.game?.players || initial.players).map((p) => ({ ...p, stack: 10000 })),
+  )
+  const [dealer, setDealer] = useState(t.game?.dealer || 0)
+  function patch(i, field, value) {
+    setPlayers(players.map((p, j) => (j === i ? { ...p, [field]: value } : p)))
+  }
+  function remove(i) {
+    setPlayers(players.filter((_, j) => i !== j))
+    setDealer(dealer === i ? 0 : dealer > i ? dealer - 1 : dealer)
+  }
+  function add() {
+    const used = new Set(players.map((p) => p.name))
+    let n = players.length + 1
+    while (used.has('Player ' + n)) n++
+    setPlayers([...players, { name: 'Player ' + n, stack, avatar: n - 1 }])
+  }
+  function submit(e) {
+    e.preventDefault()
+    t.start({
+      small: +small,
+      big: +big,
+      chips: chips.map(Number),
+      dealer,
+      players: players.map((p) => ({ ...p, stack: +p.stack })),
+    })
+  }
+  return (
+    <form onSubmit={submit}>
+      <div className="fields">
+        <label>
+          Starting stack
+          <NumberField
+            value={stack}
+            onChange={(v) => {
+              setStack(v)
+              setPlayers(players.map((p) => ({ ...p, stack: v })))
+            }}
+          />
+        </label>
+        <label>
+          Small blind
+          <NumberField value={small} onChange={setSmall} />
+        </label>
+        <label>
+          Big blind
+          <NumberField value={big} onChange={setBig} />
+        </label>
+      </div>
+      <details>
+        <summary>
+          Chip values <span>{chips.map((n) => fmt(+n)).join(' · ')}</span>
+        </summary>
+        <div className="denoms">
+          {chips.map((v, i) => (
+            <label key={i}>
+              <Chip value={+v} i={i} />
+              <NumberField
+                aria-label={'Chip ' + (i + 1)}
+                value={v}
+                onChange={(n) => setChips(chips.map((c, j) => (j === i ? n : c)))}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
+      <div className="listTitle">
+        <h3>Players · {players.length}</h3>
+        <div>
+          <button
+            type="button"
+            className="icon"
+            disabled={players.length === 2}
+            onClick={() => remove(players.length - 1)}
+            aria-label="Remove last player"
+          >
+            <Minus />
+          </button>
+          <button type="button" className="icon" onClick={add} aria-label="Add player">
+            <Plus />
+          </button>
+        </div>
+      </div>
+      <p>Enter names clockwise. Tap D to choose the first dealer.</p>
+      {players.map((p, i) => (
+        <div className="setupRow" key={i}>
+          <button
+            type="button"
+            aria-label={'Change avatar for seat ' + (i + 1)}
+            onClick={() => patch(i, 'avatar', (p.avatar + 1) % 9)}
+          >
+            <Face p={p} />
+          </button>
+          <input
+            aria-label={'Player ' + (i + 1)}
+            maxLength="22"
+            placeholder={'Player ' + (i + 1)}
+            value={p.name}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => patch(i, 'name', e.target.value)}
+          />
+          <NumberField
+            aria-label={'Stack ' + (i + 1)}
+            value={p.stack}
+            onChange={(n) => patch(i, 'stack', n)}
+          />
+          <button
+            type="button"
+            className={'dChoice ' + (dealer === i ? 'chosen' : '')}
+            onClick={() => setDealer(i)}
+            aria-label={'Make ' + p.name + ' dealer'}
+          >
+            D
+          </button>
+          <button
+            type="button"
+            disabled={players.length < 3}
+            onClick={() => remove(i)}
+            aria-label={'Remove ' + p.name}
+          >
+            <Trash2 size={16} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="plain add" onClick={add}>
+        <Plus size={16} /> Add player
+      </button>
+      {t.saved && <small>Starting a game replaces the current table and its history.</small>}
+      <footer>
+        <button className="primary">
+          Start game <ChevronRight size={18} />
+        </button>
+      </footer>
+    </form>
+  )
+}
+
+function Players({ t, notify }) {
+  const g = t.game
+  const [id, setId] = useState(-1),
+    [amount, setAmount] = useState(10000)
+  return (
+    <>
+      {g.players.map((p, i) => (
+        <React.Fragment key={i}>
+          <div className="row">
+            <Face p={p} />
+            <div>
+              <b>{p.name}</b> <small>{position(g, i)}</small>
+              <br />
+              <small>
+                {i === g.turn
+                  ? 'To act'
+                  : p.out
+                    ? 'Out'
+                    : p.fold
+                      ? 'Folded'
+                      : p.paid
+                        ? fmt(p.paid) + ' in pot'
+                        : 'Seated'}
+              </small>
+            </div>
+            <b className="push">{fmt(p.stack)}</b>
+            {g.phase === 'done' && (
+              <button
+                aria-label={'Rebuy for ' + p.name}
+                onClick={() => setId(id === i ? -1 : i)}
+                className="icon"
+              >
+                <Plus />
+              </button>
+            )}
+          </div>
+          {id === i && (
+            <div className="fields">
+              <NumberField value={amount} onChange={setAmount} />
+              <button
+                className="secondary"
+                onClick={() => {
+                  if (!validAmount(+amount)) return notify('Enter a positive amount.')
+                  t.act({ type: 'rebuy', i, amount: +amount })
+                  setId(-1)
+                }}
+              >
+                Add chips
+              </button>
+            </div>
+          )}
+        </React.Fragment>
+      ))}
+      <p>Add chips between hands using the + beside a player’s name.</p>
+    </>
+  )
+}
+function Results({ t, hide }) {
+  const g = t.game
+  const [selected, setSelected] = useState(g.pots.map((p) => (p.eligible.length === 1 ? p.eligible : [])))
+  if (g.phase === 'done')
+    return (
+      <>
+        {g.wins.map(({ i, amount }) => (
+          <div className="row" key={i}>
+            <Face p={g.players[i]} />
+            {g.players[i].name}
+            <b className="push mint">+{fmt(amount)}</b>
+          </div>
+        ))}
+        <button className="primary wide" onClick={hide}>
+          Done
+        </button>
+      </>
+    )
+  return (
+    <>
+      <p>Select the best hand for each pot. Select multiple players to split a tie.</p>
+      {g.pots.map(({ amount, eligible }, j) => (
+        <div key={j}>
+          <h3>
+            {j ? 'Side pot ' + j : 'Main pot'} · {fmt(amount)}
+          </h3>
+          {eligible.map((i) => (
+            <button
+              key={i}
+              className={'row pick ' + (selected[j].includes(i) ? 'picked' : '')}
+              disabled={eligible.length === 1}
+              onClick={() =>
+                setSelected(
+                  selected.map((ids, k) =>
+                    k !== j ? ids : ids.includes(i) ? ids.filter((n) => n !== i) : [...ids, i],
+                  ),
+                )
+              }
+            >
+              <Face p={g.players[i]} />
+              {g.players[i].name}
+              {selected[j].includes(i) && <Check className="push" />}
+            </button>
+          ))}
+        </div>
+      ))}
+      <footer>
+        <button
+          disabled={selected.some((ids) => !ids.length)}
+          className="primary"
+          onClick={() => {
+            t.act({ type: 'award', winners: selected })
+            hide()
+          }}
+        >
+          Award chips
+        </button>
+      </footer>
+    </>
+  )
+}
+function Dialog({ title, hide, children }) {
+  const ref = useRef()
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={hide}
+      onClick={(e) => {
+        if (e.target === ref.current) hide()
+      }}
+    >
+      <div className="sheet">
+        <div className="dialogTitle">
+          <h2>{title}</h2>
+          <button className="icon" aria-label="Close" onClick={hide}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+function App() {
+  const [page, go] = usePage()
+  const [prefs, change] = usePrefs()
+  const [prompt, setPrompt] = useState(null)
+  useEffect(() => {
+    const ready = (e) => {
+      e.preventDefault()
+      setPrompt(e)
+    }
+    window.addEventListener('beforeinstallprompt', ready)
+    return () => window.removeEventListener('beforeinstallprompt', ready)
+  }, [])
+  const install = prompt
+    ? async () => {
+        await prompt.prompt()
+        setPrompt(null)
+      }
+    : null
+  const [panel, open] = useState('')
+  const [enabled, setEnabled] = useState(audible)
+  const [toast, setToast] = useState('')
+  const timer = useRef()
+  const hide = () => open('')
+  function notify(text) {
+    clearTimeout(timer.current)
+    setToast(text)
+    timer.current = setTimeout(() => setToast(''), 2600)
+  }
+  const t = useTable(notify, () => {
+    hide()
+    go('table')
+  })
+  const toggle = () => {
+    setAudio(!enabled)
+    setEnabled(!enabled)
+  }
+  const play = () => {
+    if (t.saved) go('table')
+    else t.start(initial)
+  }
+  const visit = (target) => {
+    hide()
+    go(target)
+  }
+  useAwake(prefs.awake && page === 'table', notify)
+  useEffect(() => {
+    hide()
+    if (page !== 'table' && t.transition) t.settle()
+  }, [page])
+  const g = t.game
+  const titles = {
+    ranks: 'Hand rankings',
+    setup: 'New game',
+    players: 'Players',
+    history: 'Hand history',
+    menu: 'Table menu',
+    rules: 'How to play',
+    result: g.phase === 'done' ? 'Hand results' : 'Choose winners',
+  }
+  const menu = (Icon, title, p) => (
+    <button className="row pick" onClick={() => open(p)}>
+      <Icon size={19} />
+      {title}
+      <ChevronRight className="push" size={18} />
+    </button>
+  )
+  const message = toast && (
+    <div className="toast" role="status">
+      {toast}
+    </div>
+  )
+  return (
+    <div
+      className={page === 'table' ? 'app' : 'shell'}
+      data-focus={!prefs.seats}
+      data-motion={t.transition?.type}
+      aria-busy={!!t.transition}
+      onPointerDownCapture={prime}
+      onClickCapture={(e) => {
+        if (t.transition && !e.target.closest('.speaker')) {
+          e.stopPropagation()
+          e.preventDefault()
+        }
+      }}
+    >
+      {page !== 'table' ? (
+        <Lobby {...{ page, go, t, open, enabled, toggle, prefs, change, install, play }} />
+      ) : (
+        <>
+          <header>
+            <button className="brand" aria-label="Home" onClick={() => go('home')}>
+              <img src={asset('/mark.svg')} alt="" />
+              All In
+            </button>
+            <div className="info">
+              <span>
+                Hand <b>#{g.hand}</b>
+              </span>
+              <i />
+              <span title="Blinds">
+                <Coins size={17} />
+                <b>
+                  {fmt(g.small)} / {fmt(g.big)}
+                </b>
+              </span>
+              <i />
+              <span className="street">
+                <i className="live" />
+                {g.phase === 'betting' ? streets[g.street] : g.phase === 'done' ? 'Complete' : 'Showdown'}
+              </span>
+            </div>
+            <nav>
+              <button className="new" onClick={() => open('setup')}>
+                <Plus size={17} /> New game
+              </button>
+              <button
+                className="navIcon"
+                aria-label="Players"
+                title="Players"
+                onClick={() => open('players')}
+              >
+                <Users />
+                <span>{g.players.length}</span>
+              </button>
+              <button
+                className="navIcon speaker"
+                aria-label={enabled ? 'Mute sounds' : 'Enable sounds'}
+                title={enabled ? 'Mute sounds' : 'Enable sounds'}
+                onClick={toggle}
+              >
+                {enabled ? <Volume2 /> : <VolumeX />}
+              </button>
+              <button aria-label="Table menu" className="icon" onClick={() => open('menu')}>
+                <Ellipsis />
+              </button>
+            </nav>
+          </header>
+          <Table t={t} open={open} />
+          <Controls
+            key={t.session + '-' + g.hand + '-' + g.log.length + '-' + g.turn}
+            t={t}
+            open={open}
+            notify={notify}
+          />
+        </>
+      )}
+      {panel ? (
+        <Dialog key={panel} title={titles[panel]} hide={hide}>
+          {panel === 'menu' && (
+            <>
+              <button className="row pick" onClick={() => visit('home')}>
+                <House size={19} />
+                Home
+                <ChevronRight className="push" size={18} />
+              </button>
+              {menu(Plus, 'New game', 'setup')}
+              {menu(Layers, 'Players & stacks', 'players')}
+              {menu(History, 'Hand history', 'history')}
+              <button className="row pick" onClick={() => visit('standings')}>
+                <ChartNoAxesColumn size={19} />
+                Standings
+                <ChevronRight className="push" size={18} />
+              </button>
+              {menu(Layers, 'Hand rankings', 'ranks')}
+              {menu(BookOpen, 'How to play', 'rules')}
+              <button className="row pick" onClick={() => visit('settings')}>
+                <Settings2 size={19} />
+                Settings
+                <ChevronRight className="push" size={18} />
+              </button>
+              <p>Pass & play · No-limit Texas Hold’em</p>
+            </>
+          )}
+          {panel === 'ranks' && <Ranks />}
+          {panel === 'setup' && <Setup t={t} />}
+          {panel === 'players' && <Players t={t} notify={notify} />}
+          {panel === 'result' && g.phase !== 'betting' && <Results t={t} hide={hide} />}
+          {panel === 'history' &&
+            g.log
+              .slice()
+              .reverse()
+              .map((entry, i) => (
+                <div className="row log" key={i}>
+                  <small>
+                    #{entry.hand} · {streets[entry.street]}
+                  </small>
+                  {entry.text}
+                </div>
+              ))}
+          {panel === 'rules' && (
+            <>
+              <h3>Deal real cards</h3>
+              <p>
+                Enter names clockwise in New game. Choose D for the dealer. The small and big blinds post
+                automatically. The card backs mark live hands.
+              </p>
+              <h3>Pass the device</h3>
+              <p>
+                Tap chips to build a bet, or hold a chip to repeat. Tap Raise to edit the street total. Hold
+                any main action until it fills to confirm. Release early or slide off to cancel.
+              </p>
+              <p>
+                Push one chip up (left in phone landscape) or drag it to the pot. Release when the ring lights
+                to bet the displayed total. Below the minimum, it stays in your draft. Pull back to cancel.
+              </p>
+              <p>
+                Swipe the bar under the chips toward the pot or tap All in to commit your remaining stack
+                immediately. Use Undo to reverse the last move. Follow the round at the top to deal the
+                community cards. Three cards flip on the flop, then one on the turn and one on the river. A
+                gold symbol simply marks a dealt card. You choose the winners.
+              </p>
+              <h3>Settle up</h3>
+              <p>
+                Choose the winners of each pot from the real cards. Select multiple names for ties. Add chips
+                under Players between hands.
+              </p>
+            </>
+          )}
+          {message}
+        </Dialog>
+      ) : (
+        message
+      )}
+    </div>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)
+if (import.meta.env.PROD && location.protocol !== 'file:' && 'serviceWorker' in navigator)
+  navigator.serviceWorker.register('./sw.js').catch(() => {})

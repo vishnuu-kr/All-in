@@ -1,0 +1,11 @@
+:root {
+  --taste-ground: #0d1014;
+  --taste-ink: #f6f7f7;
+  --taste-ink-soft: #c1c3c8;
+  --taste-line: rgba(255, 255, 255, 0.12);
+  --taste-sans: Inter, system-ui, sans-serif;
+  --taste-display: Manrope, system-ui, sans-serif;
+  --taste-accent: #64efbc;
+  --taste-radius: 999px;
+  --taste-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

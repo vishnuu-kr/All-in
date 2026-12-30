@@ -1,0 +1,174 @@
+// Sounds are decoded once on first interaction and mixed locally.
+export const asset = (path) => window.tableAssets?.[path] || '.' + path
+let context, master, buffers
+export let audible = true
+try {
+  audible = localStorage.getItem('chipAudio') !== 'off'
+} catch {}
+const files = ['/click.wav', '/cascade.wav', '/flip.wav']
+const htmlPlayers = new Set()
+const samples = files.map((name) =>
+  fetch(asset(name))
+    .then((res) => res.arrayBuffer())
+    .catch(() => null),
+)
+export function prime() {
+  if (!audible || !(window.AudioContext || window.webkitAudioContext)) return
+  try {
+    if (!context) {
+      context = new (window.AudioContext || window.webkitAudioContext)()
+      master = context.createGain()
+      master.connect(context.destination)
+      buffers = samples.map(async (bytes) => {
+        const data = await bytes
+        return data ? context.decodeAudioData(data).catch(() => null) : null
+      })
+    }
+    if (context.state !== 'running') context.resume().catch(() => {})
+  } catch {
+    context = null
+  }
+}
+export function setAudio(on) {
+  audible = on
+  try {
+    localStorage.setItem('chipAudio', on ? 'on' : 'off')
+  } catch {}
+  if (master) master.gain.value = on ? 1 : 0
+  if (!on) {
+    for (const player of htmlPlayers) player.pause()
+    htmlPlayers.clear()
+  }
+  if (on) sound('select')
+}
+function hit(index, delay, offset, duration, speed, gain) {
+  const start = context.currentTime + delay
+  buffers[index].then((buffer) => {
+    if (!buffer || !audible || context.currentTime > start + 0.3) return
+    const t = Math.max(start, context.currentTime)
+    const source = context.createBufferSource(),
+      amp = context.createGain()
+    source.buffer = buffer
+    source.playbackRate.value = speed
+    amp.gain.setValueAtTime(gain, t)
+    amp.gain.setTargetAtTime(0, t + (duration / speed) * 0.83, 0.012)
+    source.connect(amp).connect(master)
+    source.start(t, offset, duration)
+  })
+}
+// A filtered rush followed by a low, short impact under the recorded chip sounds.
+function sweep() {
+  const t = context.currentTime
+  const buffer = context.createBuffer(1, Math.round(context.sampleRate * 0.53), context.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const src = context.createBufferSource()
+  src.buffer = buffer
+  const filter = context.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.frequency.setValueAtTime(180, t)
+  filter.frequency.exponentialRampToValueAtTime(1900, t + 0.38)
+  const volume = context.createGain()
+  volume.gain.setValueAtTime(0, t)
+  volume.gain.linearRampToValueAtTime(0.2, t + 0.33)
+  volume.gain.exponentialRampToValueAtTime(0.001, t + 0.52)
+  src.connect(filter).connect(volume).connect(master)
+  src.start()
+}
+function impact() {
+  const t = context.currentTime
+  const osc = context.createOscillator(),
+    amp = context.createGain()
+  osc.frequency.setValueAtTime(162, t)
+  osc.frequency.exponentialRampToValueAtTime(49, t + 0.19)
+  amp.gain.setValueAtTime(0.001, t)
+  amp.gain.exponentialRampToValueAtTime(0.32, t + 0.012)
+  amp.gain.exponentialRampToValueAtTime(0.001, t + 0.31)
+  osc.connect(amp).connect(master)
+  osc.start()
+  osc.stop(t + 0.33)
+}
+export function sound(type) {
+  if (!audible) return
+  prime()
+  if (!context) {
+    const player = new Audio(
+      asset(files[['flip', 'fold'].includes(type) ? 2 : ['win', 'all', 'raise'].includes(type) ? 1 : 0]),
+    )
+    player.volume = 0.45
+    htmlPlayers.add(player)
+    player.onended = () => htmlPlayers.delete(player)
+    player.play().catch(() => htmlPlayers.delete(player))
+    return
+  }
+  const tap = (d = 0, s = 1, g = 0.4) => hit(0, d, 0, 0.14, s, g)
+  const thud = (d = 0, s = 1, g = 0.45) => hit(0, d, 0.178, 0.165, s, g)
+  switch (type) {
+    case 'press':
+      thud(0, 1.34, 0.22)
+      break
+    case 'lift':
+      tap(0, 1.25, 0.28)
+      hit(1, 0.02, 0.15, 0.18, 0.78, 0.24)
+      break
+    case 'flip':
+      hit(2, 0, 0, 0.26, 0.91 + Math.random() * 0.22, 0.8)
+      break
+    case 'select':
+      tap(0, 1.06 + Math.random() * 0.09)
+      break
+    case 'fold':
+      hit(2, 0.025, 0, 0.26, 0.81, 0.49)
+      hit(2, 0.13, 0, 0.24, 1.17, 0.38)
+      thud(0.36, 0.65, 0.17)
+      break
+    case 'check':
+      thud(0.055, 0.69, 0.4)
+      thud(0.2, 0.79, 0.44)
+      break
+    case 'armed':
+      tap(0, 1.4, 0.3)
+      thud(0.037, 1.25, 0.19)
+      break
+    case 'call':
+      tap()
+      thud(0.27, 1.13)
+      tap(0.285, 0.88, 0.2)
+      break
+    case 'raise':
+      tap()
+      tap(0.045, 1.12, 0.24)
+      hit(1, 0.23, 0, 0.54, 1.27, 0.56)
+      thud(0.43, 0.72, 0.36)
+      break
+    case 'land':
+      thud(0, 0.9, 0.24)
+      tap(0.045, 1.14, 0.19)
+      break
+    case 'impact':
+      impact()
+      hit(1, 0, 0.04, 0.51, 1.21, 0.55)
+      thud(0.12, 0.8, 0.39)
+      tap(0.28, 1.08, 0.29)
+      break
+    case 'all':
+      sweep()
+      impact()
+      thud(0, 0.68)
+      tap(0.06, 0.95)
+      hit(1, 0.145, 0, 0.94, 1.08, 0.76)
+      thud(0.43, 0.75, 0.43)
+      tap(0.68, 1.14, 0.32)
+      thud(0.76, 0.65, 0.37)
+      break
+    case 'win':
+      sweep()
+      thud(0.04, 0.64, 0.52)
+      hit(1, 0.26, 0, 0.94, 0.92, 0.66)
+      tap(0.51, 1.1, 0.23)
+      break
+    case 'deal':
+      for (let i = 0; i < 4; i++) hit(2, i * 0.077, 0, 0.18, 1.28 + i * 0.08, 0.29)
+      break
+  }
+}

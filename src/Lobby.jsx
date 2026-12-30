@@ -1,0 +1,391 @@
+import React, { useState, useEffect } from 'react'
+import {
+  ArrowRight,
+  Plus,
+  House,
+  ChartNoAxesColumn,
+  History,
+  Settings2,
+  BookOpen,
+  Volume2,
+  VolumeX,
+  ChevronRight,
+  Trophy,
+  Download,
+  Users,
+  Layers,
+  CircleHelp,
+  SquareArrowOutUpRight,
+} from 'lucide-react'
+import { format as fmt, streets, sum } from './game'
+import { asset } from './sound'
+import { Face } from './Table'
+import './lobby.css'
+
+const links = [
+  ['home', 'Home', House],
+  ['standings', 'Standings', ChartNoAxesColumn],
+  ['activity', 'History', History],
+  ['settings', 'Settings', Settings2],
+]
+export function usePage() {
+  const current = () =>
+    ['table', ...links.map(([key]) => key)].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home'
+  const [page, setPage] = useState(current)
+  useEffect(() => {
+    const change = () => setPage(current())
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  return [
+    page,
+    (name) => {
+      location.hash = name
+      setPage(name)
+    },
+  ]
+}
+
+export function usePrefs() {
+  const [prefs, set] = useState(() => {
+    let stored = {}
+    try {
+      stored = JSON.parse(localStorage.getItem('allInOptions')) || {}
+    } catch {}
+    return { seats: false, awake: false, ...stored }
+  })
+  function change(key) {
+    const next = { ...prefs, [key]: !prefs[key] }
+    set(next)
+    try {
+      localStorage.setItem('allInOptions', JSON.stringify(next))
+    } catch {}
+  }
+  return [prefs, change]
+}
+export function useAwake(active, notify) {
+  useEffect(() => {
+    if (!active || !navigator.wakeLock) return
+    let handle,
+      closed = false
+    async function request() {
+      if (document.hidden || closed) return
+      try {
+        const lock = await navigator.wakeLock.request('screen')
+        if (closed) lock.release()
+        else handle = lock
+      } catch {
+        notify('This device could not keep the screen awake.')
+      }
+    }
+    request()
+    document.addEventListener('visibilitychange', request)
+    return () => {
+      closed = true
+      handle?.release()
+      document.removeEventListener('visibilitychange', request)
+    }
+  }, [active])
+}
+function Setting({ title, checked, change, detail }) {
+  return (
+    <button role="switch" aria-label={title} aria-checked={checked} onClick={change} className="pref">
+      <span>
+        {title}
+        <small>{detail}</small>
+      </span>
+      <i />
+    </button>
+  )
+}
+function Settings({ prefs, change, enabled, toggle, open, install }) {
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone
+  const local = location.protocol === 'file:'
+  return (
+    <>
+      <div className="surfaceBox">
+        <Setting
+          title="Sound effects"
+          checked={enabled}
+          change={toggle}
+          detail="Chip clicks, card flips and payouts"
+        />
+        <Setting
+          title="Show other seats"
+          checked={prefs.seats}
+          change={() => change('seats')}
+          detail="Display opponents around the pot on phones"
+        />
+        {navigator.wakeLock && (
+          <Setting
+            title="Keep screen awake"
+            checked={prefs.awake}
+            change={() => change('awake')}
+            detail="Only while the table is open"
+          />
+        )}
+        <button className="pref" onClick={() => open('rules')}>
+          <span>
+            How to play<small>Betting, gestures and payouts</small>
+          </span>
+          <BookOpen size={20} />
+        </button>
+        <button className="pref" onClick={() => open('ranks')}>
+          <span>
+            Hand rankings<small>From royal flush to high card</small>
+          </span>
+          <Layers size={20} />
+        </button>
+      </div>
+      <section className="surfaceBox addApp">
+        <h3>{installed ? 'Installed on this device' : 'Add All In to your home screen'}</h3>
+        <p>
+          {installed
+            ? 'Your table is saved locally. Open the app once online to cache it for offline play.'
+            : local
+              ? 'Open the hosted site to install. This file also works offline.'
+              : 'On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, choose Install app in your browser menu. Open it once online before playing offline.'}
+        </p>
+        {install && !installed && (
+          <button className="secondary" onClick={install}>
+            <Download size={18} />
+            Install app
+          </button>
+        )}
+        {local && (
+          <a href="https://vishnuu-kr.github.io/All-in/">
+            Open hosted app <SquareArrowOutUpRight size={14} />
+          </a>
+        )}
+      </section>
+    </>
+  )
+}
+
+function exportLog(game) {
+  const txt = game.log.map((l) => '#' + l.hand + ' · ' + streets[l.street] + ' · ' + l.text).join('\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }))
+  a.download = 'all-in-hand-history.txt'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+function Activity({ game }) {
+  const [filter, setFilter] = useState('')
+  const rows = game.log
+    .slice()
+    .reverse()
+    .filter((row) => !filter || row.hand === Number(filter))
+  return (
+    <>
+      <div className="activityTop">
+        <select aria-label="Filter by hand" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="">All hands</option>
+          {Array.from({ length: game.hand }, (_, i) => (
+            <option key={i} value={game.hand - i}>
+              Hand #{game.hand - i}
+            </option>
+          ))}
+        </select>
+        <button className="secondary" onClick={() => exportLog(game)}>
+          <Download size={16} />
+          Export log
+        </button>
+      </div>
+      <div className="surfaceBox">
+        {rows.map((entry, i) => (
+          <div className="activityRow" key={i}>
+            <small>
+              #{entry.hand} · {streets[entry.street]}
+            </small>
+            <span>{entry.text}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+function Standings({ game }) {
+  const seats = game.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.stack - a.stack)
+  return (
+    <>
+      <div className="totals">
+        {[
+          ['Hands', game.hand],
+          ['Players', seats.length],
+          ['In pot', sum(seats, 'paid')],
+        ].map(([label, n]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <b>{fmt(n)}</b>
+          </div>
+        ))}
+      </div>
+      <div className="surfaceBox">
+        {seats.map((p, i) => (
+          <div className="rankRow" key={p.i}>
+            <small>{i + 1}</small>
+            <Face p={p} />
+            <span>
+              {p.name}
+              <small>
+                {p.handsWon || 0} {p.handsWon === 1 ? 'hand' : 'hands'} won
+              </small>
+            </span>
+            <b>
+              {fmt(p.stack)}
+              {p.buyIn != null && (
+                <small data-loss={p.stack < p.buyIn}>
+                  {p.stack > p.buyIn ? '+' : ''}
+                  {fmt(p.stack - p.buyIn)}
+                </small>
+              )}
+            </b>
+          </div>
+        ))}
+      </div>
+      <p>
+        Stacks exclude chips in the pot. The change below each stack includes all rebuys. A split pot counts
+        as a win for each winner.
+      </p>
+    </>
+  )
+}
+export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, install, play }) {
+  const g = t.game
+  const home = page === 'home',
+    saved = t.saved
+  const title = links.find(([key]) => key === page)?.[1]
+  return (
+    <div className={'lobby ' + (home ? 'landing' : 'subpage')}>
+      <header>
+        <button className="brand" onClick={() => go('home')}>
+          <img src={asset('/mark.svg')} alt="" />
+          All In
+        </button>
+        <nav>
+          <button className="icon" aria-label={enabled ? 'Mute sounds' : 'Enable sounds'} onClick={toggle}>
+            {enabled ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button className="icon" aria-label="How to play" onClick={() => open('rules')}>
+            <CircleHelp />
+          </button>
+        </nav>
+      </header>
+      {home ? (
+        <main className="welcome">
+          <div className="showpiece">
+            <img src={asset('/hero.webp')} alt="Stacks of colored poker chips" />
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <section>
+            <div className="kicker">No-limit Texas Hold’em</div>
+            <h1>
+              Real cards.
+              <br />
+              <em>Virtual chips.</em>
+            </h1>
+            {saved ? (
+              <div className="resumeLine">
+                <Users size={16} />
+                {g.players.length} players <span /> Hand #{g.hand} <span />
+                {g.phase === 'done' ? 'Complete' : g.phase === 'showdown' ? 'Showdown' : streets[g.street]}
+              </div>
+            ) : (
+              <p>Pass one phone around the table. Play with your own deck, even offline.</p>
+            )}
+            <div className="startButtons">
+              <button className="primary" onClick={saved ? play : () => open('setup')}>
+                {saved ? 'Resume game' : 'New game'}
+                <ArrowRight size={21} />
+              </button>
+              <button className="secondary" onClick={saved ? () => open('setup') : play}>
+                {saved ? (
+                  <>
+                    <Plus size={18} />
+                    New game
+                  </>
+                ) : (
+                  <>
+                    Quick play <span>· 6 players</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </section>
+        </main>
+      ) : (
+        <main key={page} className="lobbyPage">
+          <div className="pageTitle">
+            <h1>{title}</h1>
+            {saved && (
+              <button className="secondary" onClick={play}>
+                Table <ArrowRight size={17} />
+              </button>
+            )}
+          </div>
+          {page === 'settings' ? (
+            <Settings {...{ prefs, change, enabled, toggle, open, install }} />
+          ) : !saved ? (
+            <section className="empty surfaceBox">
+              {page === 'activity' ? <History /> : <Trophy />}
+              <h2>{page === 'activity' ? 'No hands played yet' : 'No players seated yet'}</h2>
+              <p>
+                {page === 'activity'
+                  ? 'Review each betting round and export your hand history here.'
+                  : 'Track chip balances, rebuys and wins for your current game.'}
+              </p>
+              <button className="primary" onClick={() => open('setup')}>
+                New game <ChevronRight />
+              </button>
+            </section>
+          ) : page === 'activity' ? (
+            <Activity game={g} />
+          ) : (
+            <Standings game={g} />
+          )}
+        </main>
+      )}
+      <nav className="tabs" aria-label="Navigation">
+        {links.map(([key, label, Icon]) => (
+          <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => go(key)}>
+            <Icon size={20} />
+            {label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}
+export function Ranks() {
+  const ranks = [
+    ['Royal flush', 'A K Q J 10, same suit'],
+    ['Straight flush', 'Five consecutive cards of one suit'],
+    ['Four of a kind', 'Four cards of equal rank'],
+    ['Full house', 'Three of a kind and a pair'],
+    ['Flush', 'Five cards of one suit'],
+    ['Straight', 'Five consecutive cards'],
+    ['Three of a kind', 'Three cards of equal rank'],
+    ['Two pair', 'Two different pairs'],
+    ['One pair', 'Two cards of equal rank'],
+    ['High card', 'Highest unmatched card'],
+  ]
+  return (
+    <>
+      <p>Best five cards from your two cards and the board. An ace can be low in a five-high straight.</p>
+      {ranks.map(([name, detail], i) => (
+        <div className="rankRow" key={name}>
+          <small>{i + 1}</small>
+          <span>
+            {name}
+            <small>{detail}</small>
+          </span>
+        </div>
+      ))}
+    </>
+  )
+}

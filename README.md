@@ -1,0 +1,39 @@
+# All In
+
+[Open All In](https://vishnuu-kr.github.io/All-in/)
+
+An offline chip tracker for no-limit Texas Hold’em. Pass a single device between players while dealing physical cards.
+
+## Play immediately
+
+Use **New game** on the home screen to choose your players or **Quick play** to try a six-player table. Resume returns to the saved table. Use the All In logo to go home. Standings tracks the active session and History lets you filter by hand and export the log. Starting a new game replaces that session.
+
+For a standalone copy, build the project and open **All-In.html** in a browser that supports local HTML files. It includes the code, fonts, cards, avatars and sounds. No installation or connection is needed. The playable example starts with six people. Tap **New game** to replace it with your own table.
+
+1. Enter the players in clockwise order. Tap a face to change the avatar and D to set the first dealer. Edit the starting stack for everyone or set balances individually. Expand Chip values to customize the five shortcuts.
+2. Tap a chip to add to the current price, or hold it to repeat. Hold Raise or Bet to submit the displayed total for this street. A short tap on Raise or Bet opens the amount editor. The displayed total includes anything you already put in on this street.
+3. Push one chip straight up (left in phone landscape) or drag it to the pot. Release when the ring lights to submit the previewed total. Pull back to the rack before release to cancel. Below the minimum, the chip stays in your draft. Clear cancels the draft.
+4. Hold Fold, Call, Check, Raise or Bet for about half a second. Slide away or let go early to cancel. You can hold Space or Enter on a focused action. The next player moves into place after the chips land.
+5. **All in is immediate.** Tap All in or swipe the bar below the chips toward the pot. Release once the ring lights up. Pull back before release to cancel the swipe. Undo reverses the last completed action.
+6. Deal the physical board as the street changes. Three cards flip on the flop, then one each on the turn and river. If betting ends early at showdown, the remaining cards flip together in sequence. Gold symbols mark dealt cards. The cards flip automatically. There is no card entry or hand evaluation. Choose one or more winners for each pot at showdown. A fold that leaves a single player automatically awards the pot. Add chips under Players between hands.
+7. Tap the pot to review actions during a hand. Use the speaker control to mute or enable sound effects. The device’s reduced-motion setting skips animation.
+
+The table follows the active player. Phones focus on the acting player. Tap the players icon for everyone or enable **Settings → Show other seats**. In full table mode up to six seats appear at once, with priority given to players still in the hand. Under your balance you can see the amount to call, when checking is free, or when a call costs your entire stack. When raising is closed, Fold and Call expand to fill the action row. Use Players for the full roster. There is no coded seat cap. Memory, storage and the physical deck still impose practical constraints. The pot keeps its growing pile through the hand. The visible pile is capped at 55 illustrative chips to keep the animation smooth. Numeric totals are exact. At payout, the chips sweep toward the winner or divide between winners.
+
+Game history, the betting round, the pile, balances and the last undo are saved in this browser’s local storage when available. Clearing site data, changing browsers or moving the standalone file can lose access to that save. Keep the file at the same path. The standalone file and installed PWA each have their own save.
+
+## Installable version
+
+The PWA in dist works offline after its first successful load on localhost or HTTPS. On iPhone, open the HTTPS version in Safari, choose Share, Add to Home Screen and Open as Web App. Open it once from the Home Screen with a connection before disconnecting. See [Apple’s guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27). iOS file previews may not run local JavaScript.
+
+## Development
+
+Use Node.js 22.21 or newer. Run `npm ci`, then `npm run build` to create the PWA and the standalone HTML. Run `npm start` to preview the static production build at [localhost:4173](http://localhost:4173). Use `npm run dev` for local development.
+
+Run `npm test` for the rules. With the production preview running, Google Chrome and Playwright WebKit available, run `node tests/browser.mjs` to test offline play, chip actions, sound, undo, seating, showdown and rebuys. Install the WebKit test runtime with `npx playwright install webkit` if needed.
+
+[Rules and research](RULES.md) 
+
+The home illustration and chips are original Blender models rendered with Cycles. The images in public are ready to use. To regenerate, install bpy 5.1.2 for Python 3.13, then run `python design/chips.py`, `python design/chips.py hero`, and `node design/pack.mjs`. The game uses pre-rendered transparent layers so the amount and height can change without requiring WebGL.
+
+Run `node tests/lobby.mjs` for home, settings, history export, and offline navigation. The GitHub Pages site uses the root of the `gh-pages` branch. Publish the contents of `dist` and an empty `.nojekyll` there after building. Never publish a local session or an exported log.
