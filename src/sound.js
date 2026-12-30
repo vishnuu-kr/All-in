@@ -1,5 +1,5 @@
 // Sounds are decoded once on first interaction and mixed locally.
-export const asset = (path) => window.tableAssets?.[path] || '.' + path
+export const asset = (path) => window.tableAssets?.[path] || new URL('.' + path, document.baseURI).href
 let context, master, buffers
 export let audible = true
 try {
