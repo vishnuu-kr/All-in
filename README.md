@@ -22,6 +22,13 @@ The table follows the active player. Phones focus on the acting player. Tap the 
 
 Game history, the betting round, the pile, balances and the last undo are saved in this browser’s local storage when available. Clearing site data, changing browsers or moving the standalone file can lose access to that save. Keep the file at the same path. The standalone file and installed PWA each have their own save.
 
+## Table preferences
+
+- Switch **Show avatars** off from New game, Settings, or the table menu. Names, positions and balances remain visible. The choice persists on this device.
+- Adjust effects volume in Settings, or mute using the speaker. Enable **Quick turns** for immediate handoffs.
+- Push a chip to fill the pot ring. The rack stays in place while you swipe. Release to submit or pull back to cancel.
+- While editing, undo the last chip or use Min, ½ pot, ¾ pot or Pot. Raises use the pot after the call, rounded down to a whole chip, adjusted to the legal range. The hold button previews the remaining stack.
+
 ## Installable version
 
 The PWA in dist works offline after its first successful load on localhost or HTTPS. On iPhone, open the HTTPS version in Safari, choose Share, Add to Home Screen and Open as Web App. Open it once from the Home Screen with a connection before disconnecting. See [Apple’s guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27). iOS file previews may not run local JavaScript.
@@ -36,4 +43,4 @@ Run `npm test` for the rules. With the production preview running, Google Chrome
 
 The home illustration and chips are original Blender models rendered with Cycles. The images in public are ready to use. To regenerate, install bpy 5.1.2 for Python 3.13, then run `python design/chips.py`, `python design/chips.py hero`, and `node design/pack.mjs`. The game uses pre-rendered transparent layers so the amount and height can change without requiring WebGL.
 
-Run `node tests/lobby.mjs` for home, settings, history export, and offline navigation. The GitHub Pages site uses the root of the `gh-pages` branch. Publish the contents of `dist` and an empty `.nojekyll` there after building. Never publish a local session or an exported log.
+Run `node tests/preferences.mjs` for avatar-free play, draft controls, and quick turns. Run `node tests/lobby.mjs` for home, settings, history export, and offline navigation. The GitHub Pages site uses the root of the `gh-pages` branch. Publish the contents of `dist` and an empty `.nojekyll` there after building. Never publish a local session or an exported log.

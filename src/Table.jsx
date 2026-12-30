@@ -43,7 +43,9 @@ export function Chip({ i, value, count = 3 }) {
     </span>
   )
 }
+export const ShowAvatars = React.createContext(true)
 export function Face({ p }) {
+  if (!React.useContext(ShowAvatars)) return null
   return <img className="face" alt="" src={asset('/face' + (p.avatar % 9) + '.webp')} draggable="false" />
 }
 export function position(g, i) {
@@ -313,13 +315,14 @@ export function Controls({ t, open }) {
   const [amount, setAmount] = useState(null)
   const [colors, setColors] = useState([])
   const [counts, setCounts] = useState({})
+  const [draftSteps, setDraftSteps] = useState([])
   const p = g.players[g.turn]
   const { call, min, max, canRaise } = options(g)
   const verb = g.price ? 'Raise' : 'Bet'
   const editing = amount !== null
   const valid = Number.isSafeInteger(+amount) && +amount >= min && +amount <= max
-  const allIn = (origins) =>
-    act(canRaise ? { type: 'raise', amount: max, origins } : { type: 'match', origins })
+  const allIn = (pushed = true) =>
+    act(canRaise ? { type: 'raise', amount: max, pushed } : { type: 'match', pushed })
   const allAllowed = canRaise || call === p?.stack
   const target = (i) => Math.min(max, (editing ? +amount : g.price) + g.chips[i])
   const rack = useRack({
@@ -342,38 +345,52 @@ export function Controls({ t, open }) {
             : 'Push up or drag to pot',
       ]
     },
-    drop(i, origins) {
+    drop(i) {
       const total = target(i)
       if (total < min) {
         addChip(null, i)
         return
       }
-      act({ type: 'raise', amount: total, colors: [i, ...colors], origins })
+      act({ type: 'raise', amount: total, colors: [i, ...colors], pushed: true })
     },
   })
   if (g.phase !== 'betting') return <Finish t={t} open={open} />
   function adjust(n) {
+    setDraftSteps([])
     setAmount(n)
     setColors([])
     setCounts({})
   }
+  function undoChip() {
+    const step = draftSteps.at(-1)
+    if (!step) return
+    setAmount(step.amount)
+    setColors(step.colors)
+    setCounts(step.counts)
+    setDraftSteps(draftSteps.slice(0, -1))
+    sound('remove')
+  }
+  const potAfterCall = sum(g.players, 'paid') + call
+  const presets = [
+    ['Min', min],
+    ['½ pot', g.price + Math.floor(potAfterCall * 0.5)],
+    ['¾ pot', g.price + Math.floor(potAfterCall * 0.75)],
+    ['Pot', g.price + potAfterCall],
+  ]
   function reset() {
     adjust(null)
-    sound('select')
+    sound('remove')
   }
   function addChip(el, i) {
     if (el?.disabled || t.transition) return
     if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       el.querySelector('.token').animate(
-        [
-          { transform: 'translateY(1px)' },
-          { transform: 'translateY(-11px) rotate(-4deg)' },
-          { transform: 'translateY(0px)' },
-        ],
+        [{ scale: '1' }, { scale: '.935', filter: 'brightness(1.26)' }, { scale: '1' }],
         { duration: 225, easing: 'ease-out' },
       )
     }
-    sound('select')
+    sound('chip' + i)
+    setDraftSteps((previous) => [...previous.slice(-99), { amount, colors, counts }])
     const total = (editing ? +amount : g.price) + g.chips[i]
     setAmount(Math.min(total, max))
     setCounts(total > max ? {} : { ...counts, [i]: (counts[i] || 0) + 1 })
@@ -429,32 +446,65 @@ export function Controls({ t, open }) {
           className="side all"
           aria-label="All in"
           disabled={!canRaise && call < p.stack}
-          onClick={() => allIn()}
+          onClick={() => allIn(false)}
         >
           <Zap fill="currentColor" />
           <span>All in</span>
         </button>
       </div>
-      <div
-        className="swipe"
-        aria-hidden="true"
-        {...(allAllowed ? rack(null) : {})}
-        data-disabled={!allAllowed}
-      >
-        <i />
-        <ChevronsUp size={16} />
-        <span>
-          {allAllowed ? (
-            <>
-              <span className="up">Swipe up</span>
-              <span className="left">Swipe left</span> for all in
-            </>
-          ) : (
-            'Hold an action'
-          )}
-        </span>
-        <i />
-      </div>
+      {editing ? (
+        <div className="betTools" aria-label="Bet shortcuts">
+          <button
+            type="button"
+            onClick={undoChip}
+            aria-label="Remove last chip"
+            disabled={!draftSteps.length}
+          >
+            <Undo2 size={17} />
+          </button>
+          {presets.map(([label, n]) => {
+            const value = Math.min(max, Math.max(min, n))
+            return (
+              <button
+                key={label}
+                type="button"
+                title={label + ' · ' + fmt(value)}
+                onClick={() => {
+                  adjust(value)
+                  sound('select')
+                }}
+              >
+                {label}
+              </button>
+            )
+          })}
+          <div className="swipe" aria-hidden="true" {...rack(null)} data-disabled="false">
+            <ChevronsUp size={15} />
+            All in
+          </div>
+        </div>
+      ) : (
+        <div
+          className="swipe"
+          aria-hidden="true"
+          {...(allAllowed ? rack(null) : {})}
+          data-disabled={!allAllowed}
+        >
+          <i />
+          <ChevronsUp size={16} />
+          <span>
+            {allAllowed ? (
+              <>
+                <span className="up">Swipe up</span>
+                <span className="left">Swipe left</span> for all in
+              </>
+            ) : (
+              'Hold an action'
+            )}
+          </span>
+          <i />
+        </div>
+      )}
       {editing ? (
         <div className="actions edit">
           <div className="stepper">
@@ -480,15 +530,13 @@ export function Controls({ t, open }) {
               <Plus />
             </button>
           </div>
-          <div className="quick">
-            <button className={+amount < min ? 'needed' : ''} onClick={() => adjust(min)}>
-              Min <b>{fmt(min)}</b>
-            </button>
-            <button onClick={() => adjust(Math.min(max, g.price + sum(g.players, 'paid') + call))}>
-              Pot
-            </button>
-          </div>
-          <Hold className="primary" disabled={!valid} onCommit={submit} label={totalLabel}>
+          <Hold
+            className="primary"
+            disabled={!valid}
+            onCommit={submit}
+            label={totalLabel}
+            remaining={valid ? fmt(max - Number(amount)) : null}
+          >
             <ChevronsUp />
             {totalLabel}
           </Hold>

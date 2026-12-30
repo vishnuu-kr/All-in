@@ -967,3 +967,337 @@
     gap: 1px;
   }
 }
+
+/* Keep push feedback inside the rack and around the pot. */
+.app[data-drag] .front {
+  opacity: 0.94;
+}
+.app[data-drag] .chips button:is([data-push], :active),
+.app[data-drag='stack'] .chips button {
+  scale: calc(1 - 0.035 * var(--press, 0));
+  filter: brightness(1.15) drop-shadow(0 3px 9px color-mix(in srgb, var(--shine) 50%, transparent));
+}
+.app[data-drag='chip'] .chips button:not([data-push]) {
+  opacity: 0.62;
+}
+.app[data-ready='true'] .chips button[data-push] .token:after {
+  background-position: 45% 0;
+  opacity: 0.6;
+}
+.app[data-drag] .potLabel {
+  opacity: 1;
+}
+.app[data-drag] .magnet {
+  z-index: 1;
+  border-radius: 50%;
+  border-color: #ffd29575;
+  box-shadow: 0 0 16px #ffbd462a;
+}
+.app[data-ready='true'] .magnet {
+  box-shadow:
+    inset 0 0 20px #ffb54f26,
+    0 0 24px #ffac3970;
+  border-color: #ffdc8e;
+}
+.app[data-drag] .dragMessage b {
+  font-family: var(--taste-sans);
+  font-style: normal;
+  letter-spacing: -0.04em;
+}
+.app[data-drag] .dragMessage span {
+  font-weight: 630;
+  color: #f2e5cd;
+}
+.app[data-drag] .dragMessage {
+  gap: 5px;
+}
+.app[data-ready='true'] .dragMessage span {
+  color: var(--green);
+}
+.chips button[data-selected] .token {
+  translate: none;
+  filter: brightness(1.09);
+}
+.chips .times {
+  background: linear-gradient(140deg, #fffae6, #ffce75);
+  border: 1px solid #fff5ce;
+  color: #291606;
+  font-variant-numeric: tabular-nums;
+}
+.chips button:enabled:hover {
+  transform: none;
+}
+.app[data-motion='all'] .chips button {
+  opacity: 0.54;
+}
+.app[data-motion='all'] .chips button .token:after {
+  opacity: 0.7;
+  background-position: 40% 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chips .times {
+    animation: accentIn 0.21s ease-out;
+  }
+  .app[data-motion='all'] .chips button .token:after {
+    animation: skim 0.5s ease both;
+  }
+  .app[data-avatars='false'] .front .seat-copy:before {
+    animation: accentIn 0.3s ease-out;
+  }
+  .sheet {
+    animation: accentIn 0.19s var(--taste-ease);
+  }
+  @keyframes accentIn {
+    from {
+      opacity: 0.45;
+      scale: 0.965;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}
+/* The text-only table keeps the blind badges separate from the balances. */
+[data-avatars='false'] .front .profile:before,
+[data-avatars='false'] .front .profile:after {
+  display: none;
+}
+[data-avatars='false'] .front .profile {
+  padding: 0 0 0 clamp(11px, 3.8vw, 27px);
+  gap: 0;
+  background: linear-gradient(90deg, #fcb24410, transparent 76%);
+  border-radius: 0;
+}
+[data-avatars='false'] .front .profile .seat-copy {
+  max-width: min(49vw, 470px);
+  gap: 3px;
+}
+[data-avatars='false'] .front .seat-copy b {
+  font-size: clamp(20px, min(7vw, 6.5cqh), 42px);
+  letter-spacing: -0.05em;
+}
+[data-avatars='false'] .front .seat-copy:before {
+  content: '';
+  position: absolute;
+  inset: -6% auto -6% 0;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(transparent, #ffd491 34% 66%, transparent);
+  box-shadow: 0 0 15px #ffb04248;
+}
+[data-avatars='false'] .front .badge {
+  left: calc(-1 * var(--hero) - 3vw);
+  bottom: 0;
+  z-index: 1;
+}
+[data-avatars='false'] .front .profile .seat-copy .balance {
+  font-size: 1.18em;
+}
+[data-avatars='false'] .seat:not(.front) .profile {
+  justify-content: center;
+  padding: 2px 6px;
+}
+[data-avatars='false'] .seat:not(.front) .seat-copy {
+  align-items: center;
+  max-width: 87%;
+}
+[data-avatars='false'] .seat:not(.front) .badge {
+  left: -5px;
+  bottom: -4px;
+}
+[data-avatars='false'] .front {
+  gap: clamp(18px, 6vw, 50px);
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  [data-avatars='false'] .front {
+    gap: 14px;
+  }
+  [data-avatars='false'] .front .profile {
+    padding-left: 12px;
+  }
+  [data-avatars='false'] .front .seat-copy b {
+    max-width: 22vw;
+    font-size: min(3vw, 6.6cqh);
+  }
+  [data-avatars='false'] .front .profile .seat-copy {
+    gap: 0;
+  }
+}
+.pref.menuSwitch,
+.pref.setupSwitch {
+  padding: 8px 4px;
+  min-height: 50px;
+  font-size: 15px;
+}
+.pref.setupSwitch {
+  border-top: 1px solid #ffffff12;
+  margin: 4px 0;
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-weight: 620;
+  color: #ebedf4;
+  padding: 6px 0 10px;
+  margin: 0;
+  border-bottom: 1px solid #ffffff14;
+}
+.volume input {
+  accent-color: #ffce81;
+  flex: 1;
+  min-width: 40px;
+  margin: 0;
+  padding: 0;
+  height: 36px;
+  cursor: pointer;
+}
+.volume output {
+  font-variant-numeric: tabular-nums;
+  color: #ffd38e;
+  width: 3.2em;
+  text-align: right;
+}
+.betTools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: auto;
+  width: min(94%, 545px);
+  height: clamp(44px, 6.3vh, 60px);
+}
+.betTools button,
+.betTools .swipe {
+  margin: 0;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  border-radius: 11px;
+  height: 77%;
+  background: linear-gradient(170deg, #292a32, #16171b);
+  border: 1px solid #ffffff1c;
+  color: #e4e4e9;
+  font-size: clamp(11px, 3.05vw, 14px);
+  font-weight: 650;
+  letter-spacing: -0.018em;
+}
+.betTools button:first-child {
+  flex: 0.72;
+  color: #ffdcaa;
+}
+.betTools .swipe {
+  flex: 1.25;
+  background: linear-gradient(160deg, #492b16, #271709);
+  border-color: #835428;
+  color: #ffdf9b;
+}
+.betTools .swipe:before {
+  display: none;
+}
+.betTools button:active {
+  color: #ffd68a;
+  border-color: #f9c478;
+  scale: 0.96;
+}
+.app .actions.edit {
+  grid-template-columns: 1.13fr 1fr;
+  gap: 9px;
+}
+.app .edit .stepper {
+  background: linear-gradient(155deg, #23232b, #101116);
+  border: 1px solid #ffffff24;
+}
+.app .edit .stepper input {
+  background: transparent;
+  min-width: 0;
+}
+.app .edit .stepper button {
+  min-width: 32px;
+}
+.app .edit .stepper svg {
+  display: block;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .betTools {
+    grid-row: 4;
+    grid-column: 1;
+    gap: 4px;
+    height: clamp(39px, 5.5vh, 50px);
+  }
+  .app .edit .stepper button {
+    min-width: 28px;
+  }
+  .app .edit .stepper button svg {
+    width: 16px;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .betTools {
+    height: 34px;
+  }
+  .betTools button,
+  .betTools .swipe {
+    height: 28px;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .betTools {
+    height: 33px;
+    gap: 3px;
+    width: 100%;
+  }
+  .betTools button,
+  .betTools .swipe {
+    font-size: 10px;
+  }
+  .app .edit .stepper button {
+    min-width: 24px;
+  }
+}
+
+.actions.edit .holdHint {
+  opacity: 0.82;
+  letter-spacing: 0.08em;
+}
+.actions.edit .leftover {
+  font-weight: 680;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 1.12em;
+}
+.actions.edit .hold .command {
+  max-width: 98%;
+  font-variant-numeric: tabular-nums;
+}
+.actions.edit .hold .holdHint {
+  white-space: nowrap;
+}
+.app[data-instant='true'] .front .profile:after,
+.app[data-instant='true'] .chips button .token:after {
+  animation: none;
+}
+@media (orientation: portrait) and (max-width: 740px) {
+  .actions.edit .holdHint {
+    font-size: clamp(8px, 2.4vw, 10px);
+  }
+  .app .edit .stepper input {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.015em;
+  }
+}
+@media (max-width: 350px) and (orientation: portrait), (max-height: 570px) and (orientation: landscape) {
+  .app .edit .hold .holdHint i {
+    display: none;
+  }
+  .app .edit .hold .holdHint {
+    gap: 2px;
+    letter-spacing: 0;
+  }
+}

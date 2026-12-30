@@ -138,33 +138,22 @@ function flash(point, delay, big) {
   )
 }
 
-// Follow an arc in screen coordinates. The element itself becomes the landed chip.
-function arc(node, from, to, duration, delay, intensity, mode) {
-  const payout = mode === 'win',
-    sliding = mode === 'call'
-  const drift = (Math.random() - 0.5) * intensity
-  const rise =
-    Math.min(145, Math.hypot(to.x - from.x, to.y - from.y) * (sliding ? 0.055 : 0.34)) *
-    (0.72 + Math.random() * 0.43)
-  const spin = (Math.random() - 0.5) * 360 * intensity
-  const stamped = node.style.transform
-  // Edge-on tumbling highlights the thickness while the outer chips fan out.
-  const tumble = mode === 'all' && Math.abs(drift) > 0.44 ? Math.sign(drift) * 180 : 0
-  const frames = Array.from({ length: 25 }, (_, n) => {
-    const t = n / 24,
-      travel = Math.min(1, t / 0.88),
-      u = sliding ? 1 - (1 - travel) ** 1.7 : travel,
-      lift = 4 * u * (1 - u)
-    const x = (from.x - to.x) * (payout ? u : 1 - u) + lift * drift * 105
-    const y =
-      (from.y - to.y) * (payout ? u : 1 - u) -
-      rise * lift -
-      (t > 0.88 ? Math.sin(((t - 0.88) * Math.PI) / 0.12) * 6 : 0)
-    const scale = (payout ? 1 - 0.68 * u : 1 + 0.61 * (1 - u)) + lift * intensity * 0.55
+// Set bets down against the near edge of the pile. The pot and actor stay readable.
+function slide(node, from, to, duration, delay, mode) {
+  const payout = mode === 'win'
+  const dx = from.x - to.x,
+    dy = from.y - to.y
+  const length = Math.max(1, Math.hypot(dx, dy))
+  const distance = payout ? length : Math.min(length, mode === 'all' ? 40 : 24)
+  const stamp = node.style.transform
+  const frames = Array.from({ length: 16 }, (_, i) => {
+    const t = i / 15
+    const progress = 1 - (1 - t) ** 2
+    const offset = (distance * (payout ? progress : 1 - progress)) / length
     return {
-      transform: `translate3d(${x}px,${y}px,0) perspective(350px) rotateX(${lift * drift * 60 + tumble * (1 - u)}deg) rotateY(${lift * drift * 29}deg) scale(${scale}) rotate(${spin * (payout ? u : 1 - u)}deg) ${stamped}`,
-      opacity: payout ? Math.min(1, (1 - t) * 6) : Math.min(1, t * 12),
-      zIndex: n > 0 && n < 20 ? 100 + Math.floor(delay) : parseInt(node.style.zIndex) || 1,
+      transform: `translate3d(${dx * offset}px,${dy * offset}px,0) ${stamp}`,
+      opacity: payout ? Math.min(1, (1 - t) * 4) : Math.min(1, t * 5),
+      zIndex: i > 0 && i < 12 ? 100 + Math.floor(delay) : parseInt(node.style.zIndex) || 1,
     }
   })
   node.classList.add('flight')
@@ -185,8 +174,8 @@ function transfer(root, tx) {
   const targets = []
   const counters = []
   const extras = []
-  const duration = win ? 615 : all ? 560 : tx.type === 'raise' ? 410 : 350
-  const intro = win ? 335 : all && !tx.origins ? 215 : 0
+  const duration = win ? 510 : all ? 435 : tx.type === 'raise' ? 325 : 270
+  const intro = win ? 310 : all && !tx.pushed ? 105 : 0
   const stagger = win ? 440 : all ? 475 : tx.type === 'raise' ? 163 : 86
   const end = intro + duration + stagger
   if (big) {
@@ -211,7 +200,7 @@ function transfer(root, tx) {
     const seen = new Set()
     for (const w of wins) {
       const seat = root.querySelector('[data-seat="' + w.i + '"]')
-      const dest = seat?.querySelector('.face') || root.querySelector('.more')
+      const dest = seat?.querySelector('.balance') || root.querySelector('.more')
       const point = midpoint(dest)
       targets.push(point)
       const balance = seat?.querySelector('.balance')
@@ -229,7 +218,7 @@ function transfer(root, tx) {
         limit += wins[++index].amount
       const target = targets[index]
       const dest = { x: target.x + (Math.random() - 0.5) * 26, y: target.y + (Math.random() - 0.5) * 20 }
-      animations.push(arc(chip, dest, from, duration, intro + fraction * stagger, 1.35, tx.type))
+      animations.push(slide(chip, dest, from, duration, intro + fraction * stagger, tx.type))
     })
     counters.push([pot, start, 0])
   } else {
@@ -243,24 +232,6 @@ function transfer(root, tx) {
       extras.push(under)
     })
     const tray = Array.from(document.querySelectorAll('.chips .token'), midpoint)
-    if (!tx.origins) {
-      const rack = document.querySelectorAll('.chips .token')
-      for (const color of new Set(tx.arrivals)) {
-        const src = rack[color]
-        if (!src || all) continue
-        const dx = (center.x - tray[color].x) * 0.055,
-          dy = (center.y - tray[color].y) * 0.055
-        src.animate(
-          [
-            { translate: '0 0' },
-            { translate: dx + 'px ' + dy + 'px', offset: 0.26, filter: 'brightness(1.35)' },
-            { translate: '0 2px', offset: 0.72 },
-            { translate: '0 0' },
-          ],
-          { duration: 290 },
-        )
-      }
-    }
     const count = Math.max(newChips.length, all ? 32 : tx.type === 'raise' ? 5 : 2)
     // A short stack can still make an all-in splash. Extra accents disappear under the pile.
     const accents = count - newChips.length
@@ -276,30 +247,16 @@ function transfer(root, tx) {
         pile.append(chip)
         extras.push(chip)
       }
-      const animation = arc(
-        chip,
-        tx.origins?.[color] || tray[color] || midpoint(actor),
-        midpoint(chip),
-        duration,
-        delay,
-        all ? 1.62 : tx.type === 'raise' ? 0.87 : 0.18,
-        tx.type,
-      )
+      const animation = slide(chip, tray[color] || midpoint(actor), midpoint(chip), duration, delay, tx.type)
       if (!real) animation.onfinish = () => chip.remove()
       animations.push(animation)
     }
     impact(center, big, intro + duration * 0.84)
-    if (all && !tx.origins) lightBurst(tray[2], false, 95)
     if (all) {
       impact(center, true, end - 95)
-      root.animate(
-        [
-          { transform: 'none' },
-          { transform: 'translateY(3px)' },
-          { transform: 'translateY(-2px)' },
-          { transform: 'none' },
-        ],
-        { duration: 195, delay: end - 180 },
+      pot.parentElement.animate(
+        [{ filter: 'none' }, { filter: 'drop-shadow(0 0 12px #ffb341aa)' }, { filter: 'none' }],
+        { duration: 420, delay: end - 320 },
       )
     }
     counters.push(
@@ -327,7 +284,7 @@ function transfer(root, tx) {
       node.animate(
         [
           { scale: '1' },
-          { scale: big ? '1.25' : '1.13', filter: 'brightness(1.35) drop-shadow(0 0 10px #ffb944aa)' },
+          { scale: big ? '1.11' : '1.055', filter: 'brightness(1.35) drop-shadow(0 0 10px #ffb944aa)' },
           { scale: '.97' },
           { scale: '1' },
         ],
@@ -382,7 +339,13 @@ export function useMotion(ref, event, game, transition) {
     const order = slots.map((n) => n.dataset.seat)
     const before = previous.current
     previous.current = order
-    if (!event || matchMedia('(prefers-reduced-motion: reduce)').matches || !root.animate) return
+    if (
+      !event ||
+      root.closest('[data-instant="true"]') ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !root.animate
+    )
+      return
     const { type } = event
     const positions = slots.map(midpoint)
     if (type === 'rebuy') return

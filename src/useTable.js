@@ -22,7 +22,7 @@ function load() {
   return { game: createGame(initial) }
 }
 
-export function useTable(notify, hide) {
+export function useTable(notify, hide, instant = false) {
   const [{ game, prev, event, saved = false }, setTable] = useState(load)
   const lastAction = useRef(null)
   const locked = useRef(false)
@@ -87,6 +87,7 @@ export function useTable(notify, hide) {
       let cue = type
       if (
         (paid || ['win', 'check', 'fold'].includes(type)) &&
+        !instant &&
         !matchMedia('(prefers-reduced-motion: reduce)').matches &&
         Element.prototype.animate
       ) {
@@ -99,7 +100,7 @@ export function useTable(notify, hide) {
           type,
           paid,
           settle,
-          origins: action.origins,
+          pushed: action.pushed,
         }
         // The last fold has two beats, but is still just one undoable action.
         if (type === 'win' && action.type === 'fold') {

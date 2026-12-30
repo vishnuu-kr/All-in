@@ -2125,18 +2125,6 @@ nav {
 .swipe:active svg {
   filter: drop-shadow(0 0 6px #ffca70);
 }
-.carried {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 40;
-  pointer-events: none;
-  will-change: transform;
-  filter: drop-shadow(0 14px 8px #000a) drop-shadow(0 0 10px #ffda8244);
-}
-.carried b {
-  font-family: var(--taste-display);
-}
 .app[data-drag] .board {
   opacity: 0.14;
   filter: blur(3px);
@@ -2144,10 +2132,6 @@ nav {
 .app[data-drag] .actions,
 .app[data-drag] .side {
   opacity: 0.42;
-}
-.app[data-drag='stack'] .chips,
-[data-lift='true'] .token {
-  opacity: 0.26;
 }
 .app[data-drag='stack'] .swipe {
   color: #ffe1ad;
@@ -2205,26 +2189,7 @@ nav {
 [data-drag='stack'] .dragMessage b {
   font-size: min(8cqh, 11vw, 56px);
 }
-[data-motion='all'] .chips .token {
-  animation: pushStack 0.65s ease-out both;
-}
-@keyframes pushStack {
-  0% {
-    scale: 1;
-  }
-  20% {
-    scale: 1.07;
-    translate: 0 -7px;
-  }
-  80% {
-    opacity: 0.25;
-    translate: 0 -2px;
-    scale: 0.93;
-  }
-  100% {
-    opacity: 0.5;
-  }
-}
+
 [data-motion='all'] .announcement:after,
 [data-motion='win'] .announcement:after {
   content: '';
@@ -2575,35 +2540,6 @@ nav {
 .app[data-drag] .front {
   opacity: 0.57;
 }
-.pushTrail {
-  position: fixed;
-  z-index: 5;
-  pointer-events: none;
-  width: clamp(38px, 13vw, 70px);
-  height: 100px;
-  margin-top: -100px;
-  transform-origin: center bottom;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #ffd69742 6%,
-    #ffb74d29 25%,
-    #ffd9a586 50%,
-    #ffb74d29 75%,
-    #ffd69742 94%,
-    transparent
-  );
-  mask-image: linear-gradient(black, transparent);
-}
-[data-ready='true'] .pushTrail {
-  filter: brightness(1.6);
-}
-[data-drag='stack'] .pushTrail {
-  width: min(50vw, 310px);
-}
-.carried {
-  filter: drop-shadow(0 18px 9px #000c) drop-shadow(0 0 12px #ffb24688);
-}
 .knock,
 .landingLight {
   position: fixed;
@@ -2793,10 +2729,6 @@ nav {
 }
 [data-ready='true'] .magnet::before {
   display: none;
-}
-.pushTrail {
-  border-radius: 44% 44% 22% 22%;
-  clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
 }
 @media (prefers-reduced-motion: no-preference) {
   .pushHint svg {

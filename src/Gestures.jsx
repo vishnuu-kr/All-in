@@ -8,7 +8,7 @@ const buzz = (ms) => {
 const holdTime = 480
 
 // Pointer and keyboard holds use one timer and one cancellation path.
-export function Hold({ children, label, className, disabled, onCommit, onTap }) {
+export function Hold({ children, label, className, disabled, onCommit, onTap, remaining }) {
   const ref = useRef()
   const pending = useRef()
   function cancel() {
@@ -108,6 +108,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap }) 
       <span className="holdHint" aria-hidden="true">
         <i />
         Hold
+        {remaining != null && <span className="leftover">· {remaining} left</span>}
       </span>
     </button>
   )
@@ -116,36 +117,7 @@ const middle = (el) => {
   const box = el.getBoundingClientRect()
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
 }
-function carry(source) {
-  const chip = source.cloneNode(true)
-  const size = source.getBoundingClientRect().width
-  const from = middle(source)
-  chip.classList.add('carried')
-  chip.style.width = size + 'px'
-  document.body.append(chip)
-  return { chip, from }
-}
-function position(item, x, y, angle, scale) {
-  item.x = x
-  item.y = y
-  item.chip.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle}deg) scale(${scale})`
-}
-function putBack(item) {
-  const { chip, from } = item
-  if (reduced()) {
-    chip.remove()
-    return
-  }
-  const start = chip.style.transform
-  position(item, from.x, from.y, 0, 1)
-  const a = chip.animate([{ transform: start }, { transform: chip.style.transform }], {
-    duration: 240,
-    easing: 'cubic-bezier(.18,.72,.24,1)',
-  })
-  a.onfinish = a.oncancel = () => chip.remove()
-}
-
-// Keep the drag on the compositor. React state changes only for taps, repeats and drops.
+// The rack stays on the table. Only the selected stack and the pot ring respond to travel.
 export function useRack({ preview, drop, add, allIn, busy }) {
   const current = useRef()
   const latest = useRef()
@@ -157,22 +129,16 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     clearTimeout(g.timer)
     delete g.app.dataset.drag
     delete g.app.dataset.ready
-    delete g.el.dataset.lift
+    delete g.el.dataset.push
+    g.app.style.removeProperty('--press')
     g.halo?.remove()
-    g.trail?.remove()
     g.message?.remove()
     const complete = commit && g.ready && !latest.current.busy
-    if (g.items) {
-      const origins = []
-      for (const [n, item] of g.items.entries()) {
-        origins[g.all ? n : g.i] = middle(item.chip)
-        if (complete) item.chip.remove()
-        else putBack(item)
-      }
+    if (g.halo) {
       if (complete) {
         buzz(g.all ? 24 : 10)
-        if (g.all) latest.current.allIn(origins)
-        else latest.current.drop(g.i, origins)
+        if (g.all) latest.current.allIn()
+        else latest.current.drop(g.i)
       } else sound('press')
     } else if (commit && !g.repeating && !latest.current.busy) {
       if (!g.all) latest.current.add(g.el, g.i)
@@ -230,7 +196,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     }
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y
-    if (!g.items) {
+    if (!g.halo) {
       if (Math.hypot(dx, dy) < 9) return
       clearTimeout(g.timer)
       const pot = g.app.querySelector('#pot')
@@ -240,11 +206,8 @@ export function useRack({ preview, drop, add, allIn, busy }) {
         ? Math.min(46, innerHeight * 0.096)
         : Math.min(92, innerHeight * 0.078, innerWidth * 0.17)
       g.radiusX = g.horizontal ? pot.getBoundingClientRect().width / 2 + 24 : g.radius
-      g.items = g.all
-        ? [...g.app.querySelectorAll('.chips .token')].map(carry)
-        : [carry(g.el.querySelector('.token'))]
       g.app.dataset.drag = g.all ? 'stack' : 'chip'
-      g.el.dataset.lift = 'true'
+      g.el.dataset.push = 'true'
       g.halo = document.createElement('div')
       g.halo.className = 'magnet'
       Object.assign(g.halo.style, {
@@ -254,15 +217,6 @@ export function useRack({ preview, drop, add, allIn, busy }) {
         height: g.radius * 2 + 'px',
       })
       g.app.append(g.halo)
-      if (!reduced()) {
-        const trail = document.createElement('div')
-        trail.className = 'pushTrail'
-        const origin = g.items[g.all ? 2 : 0].from
-        trail.style.left = origin.x + 'px'
-        trail.style.top = origin.y + 'px'
-        g.app.append(trail)
-        g.trail = trail
-      }
       g.message = document.createElement('div')
       g.message.className = 'announcement dragMessage'
       g.message.append(document.createElement('b'), document.createElement('span'))
@@ -280,7 +234,8 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     const progress = Math.max(0, Math.min(1, along / travel))
     const pushed = progress >= 1 && across < along * (g.all ? 0.95 : 0.55)
     const ready = pushed || (!g.all && distance <= 1)
-    if (g.trail) {
+    if (!reduced()) {
+      g.app.style.setProperty('--press', String(progress))
       const directed = across < along * (g.all ? 0.95 : 0.55)
       const armed = Math.max(directed ? progress : 0, g.all ? 0 : 2 - distance)
       g.halo.style.setProperty('--travel', Math.min(1, Math.max(0, armed)) * 360 + 'deg')
@@ -297,32 +252,6 @@ export function useRack({ preview, drop, add, allIn, busy }) {
         : latest.current.preview(g.i, ready, g.horizontal)
       g.message.firstChild.textContent = title
       g.message.lastChild.textContent = subtitle
-    }
-    if (g.all) {
-      const reach = Math.max(0, Math.min(1.28, along / threshold))
-      for (const [n, item] of g.items.entries()) {
-        const { from } = item
-        const px = from.x + (x - from.x) * reach * 0.51
-        const py = from.y + (y - from.y) * reach * 0.51
-        position(item, px, py + Math.abs(2 - n) * reach * 8, (n - 2) * reach * 6, 1 + 0.04 * reach)
-      }
-    } else {
-      const pull = Math.max(0, 1 - distance / 1.45) ** 2 * 0.72
-      const lift = 1 - pull
-      const lead = 16 * progress * lift
-      position(
-        g.items[0],
-        e.clientX + (x - e.clientX) * pull - (g.horizontal ? lead : 0),
-        e.clientY + (y - e.clientY) * pull - (g.horizontal ? 0 : lead) - 10 * lift,
-        Math.max(-14, Math.min(14, dx * 0.1)),
-        1 + 0.14 * lift,
-      )
-    }
-    if (g.trail) {
-      const item = g.items[g.all ? 2 : 0]
-      const vx = item.x - item.from.x,
-        vy = item.y - item.from.y
-      g.trail.style.transform = `translateX(-50%) rotate(${Math.atan2(vx, -vy)}rad) scaleY(${Math.hypot(vx, vy) / 100})`
     }
   }
   return (i) => ({

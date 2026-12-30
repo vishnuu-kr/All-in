@@ -18,7 +18,7 @@ import {
   SquareArrowOutUpRight,
 } from 'lucide-react'
 import { format as fmt, streets, sum } from './game'
-import { asset } from './sound'
+import { asset, level, setLevel, sound } from './sound'
 import { Face } from './Table'
 import './lobby.css'
 
@@ -52,7 +52,7 @@ export function usePrefs() {
     try {
       stored = JSON.parse(localStorage.getItem('allInOptions')) || {}
     } catch {}
-    return { seats: false, awake: false, ...stored }
+    return { seats: false, awake: false, avatars: true, instant: false, ...stored }
   })
   function change(key) {
     const next = { ...prefs, [key]: !prefs[key] }
@@ -99,6 +99,7 @@ function Setting({ title, checked, change, detail }) {
   )
 }
 function Settings({ prefs, change, enabled, toggle, open, install }) {
+  const [volume, setVolume] = useState(level)
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone
   const local = location.protocol === 'file:'
   return (
@@ -110,11 +111,45 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
           change={toggle}
           detail="Chip clicks, card flips and payouts"
         />
+        {enabled && (
+          <label className="volume">
+            Volume
+            <input
+              type="range"
+              min="1"
+              max="100"
+              aria-label="Effects volume"
+              value={volume}
+              onChange={(e) => {
+                setVolume(+e.target.value)
+                setLevel(+e.target.value)
+              }}
+              onPointerUp={() => sound('select')}
+              onKeyUp={() => sound('select')}
+            />
+            <output>{volume}%</output>
+          </label>
+        )}
+        <Setting
+          title="Show avatars"
+          checked={prefs.avatars}
+          change={() => {
+            change('avatars')
+            sound('select')
+          }}
+          detail="Player portraits at the table and in lists"
+        />
         <Setting
           title="Show other seats"
           checked={prefs.seats}
           change={() => change('seats')}
           detail="Display opponents around the pot on phones"
+        />
+        <Setting
+          title="Quick turns"
+          checked={prefs.instant}
+          change={() => change('instant')}
+          detail="Skip chip, action and payout animations"
         />
         {navigator.wakeLock && (
           <Setting

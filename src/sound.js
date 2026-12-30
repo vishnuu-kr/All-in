@@ -2,8 +2,11 @@
 export const asset = (path) => window.tableAssets?.[path] || new URL('.' + path, document.baseURI).href
 let context, master, buffers
 export let audible = true
+export let level = 85
 try {
   audible = localStorage.getItem('chipAudio') !== 'off'
+  const stored = Number(localStorage.getItem('chipVolume'))
+  if (stored > 0 && stored <= 100) level = stored
 } catch {}
 const files = ['/click.wav', '/cascade.wav', '/flip.wav']
 const htmlPlayers = new Set()
@@ -18,6 +21,7 @@ export function prime() {
     if (!context) {
       context = new (window.AudioContext || window.webkitAudioContext)()
       master = context.createGain()
+      master.gain.value = level / 100
       master.connect(context.destination)
       buffers = samples.map(async (bytes) => {
         const data = await bytes
@@ -29,12 +33,23 @@ export function prime() {
     context = null
   }
 }
+export function setLevel(value) {
+  level = Math.max(1, Math.min(100, value))
+  try {
+    localStorage.setItem('chipVolume', String(level))
+  } catch {}
+  if (master && audible) master.gain.setTargetAtTime(level / 100, context.currentTime, 0.012)
+  for (const player of htmlPlayers) player.volume = (0.45 * level) / 100
+}
 export function setAudio(on) {
   audible = on
   try {
     localStorage.setItem('chipAudio', on ? 'on' : 'off')
   } catch {}
-  if (master) master.gain.value = on ? 1 : 0
+  if (master) {
+    master.gain.cancelScheduledValues(context.currentTime)
+    master.gain.setValueAtTime(on ? level / 100 : 0, context.currentTime)
+  }
   if (!on) {
     for (const player of htmlPlayers) player.pause()
     htmlPlayers.clear()
@@ -95,7 +110,7 @@ export function sound(type) {
     const player = new Audio(
       asset(files[['flip', 'fold'].includes(type) ? 2 : ['win', 'all', 'raise'].includes(type) ? 1 : 0]),
     )
-    player.volume = 0.45
+    player.volume = (0.45 * level) / 100
     htmlPlayers.add(player)
     player.onended = () => htmlPlayers.delete(player)
     player.play().catch(() => htmlPlayers.delete(player))
@@ -103,7 +118,17 @@ export function sound(type) {
   }
   const tap = (d = 0, s = 1, g = 0.4) => hit(0, d, 0, 0.14, s, g)
   const thud = (d = 0, s = 1, g = 0.45) => hit(0, d, 0.178, 0.165, s, g)
+  if (type.startsWith('chip')) {
+    const speed = [1.32, 1.18, 1.04, 0.95, 0.83][Number(type.at(-1))] || 1
+    tap(0, speed, 0.44)
+    thud(0.042, speed * 0.93, 0.2)
+    return
+  }
   switch (type) {
+    case 'remove':
+      thud(0, 0.82, 0.32)
+      tap(0.06, 1.23, 0.2)
+      break
     case 'press':
       thud(0, 1.34, 0.22)
       break
@@ -132,13 +157,13 @@ export function sound(type) {
       break
     case 'call':
       tap()
-      thud(0.27, 1.13)
-      tap(0.285, 0.88, 0.2)
+      thud(0.19, 1.13)
+      tap(0.23, 0.88, 0.2)
       break
     case 'raise':
-      tap()
+      tap(0, 0.91, 0.4)
       tap(0.045, 1.12, 0.24)
-      hit(1, 0.23, 0, 0.54, 1.27, 0.56)
+      hit(1, 0.14, 0.03, 0.48, 1.18, 0.54)
       thud(0.43, 0.72, 0.36)
       break
     case 'land':
@@ -163,6 +188,10 @@ export function sound(type) {
       break
     case 'win':
       sweep()
+      hit(2, 0.225, 0.03, 0.19, 0.7, 0.28)
+      thud(0.72, 0.68, 0.34)
+      tap(0.91, 1.02, 0.35)
+      tap(1.04, 1.14, 0.21)
       thud(0.04, 0.64, 0.52)
       hit(1, 0.26, 0, 0.94, 0.92, 0.66)
       tap(0.51, 1.1, 0.23)

@@ -20,9 +20,9 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { format as fmt, streets, validAmount } from './game'
-import { Table, Controls, Chip, Face, position } from './Table'
+import { Table, Controls, Chip, Face, position, ShowAvatars } from './Table'
 import { initial, useTable } from './useTable'
-import { asset, audible, setAudio, prime } from './sound'
+import { asset, audible, setAudio, prime, sound } from './sound'
 import './tokens.css'
 import './style.css'
 import './studio.css'
@@ -40,7 +40,7 @@ function NumberField({ value, onChange, ...attrs }) {
     />
   )
 }
-function Setup({ t }) {
+function Setup({ t, prefs, change }) {
   const [stack, setStack] = useState(10000)
   const [small, setSmall] = useState(t.game?.small || 50)
   const [big, setBig] = useState(t.game?.big || 100)
@@ -111,6 +111,20 @@ function Setup({ t }) {
           ))}
         </div>
       </details>
+      <button
+        type="button"
+        role="switch"
+        aria-label="Show avatars"
+        aria-checked={prefs.avatars}
+        className="pref setupSwitch"
+        onClick={() => {
+          change('avatars')
+          sound('select')
+        }}
+      >
+        <span>Show avatars</span>
+        <i />
+      </button>
       <div className="listTitle">
         <h3>Players · {players.length}</h3>
         <div>
@@ -131,13 +145,15 @@ function Setup({ t }) {
       <p>Enter names clockwise. Tap D to choose the first dealer.</p>
       {players.map((p, i) => (
         <div className="setupRow" key={i}>
-          <button
-            type="button"
-            aria-label={'Change avatar for seat ' + (i + 1)}
-            onClick={() => patch(i, 'avatar', (p.avatar + 1) % 9)}
-          >
-            <Face p={p} />
-          </button>
+          {prefs.avatars && (
+            <button
+              type="button"
+              aria-label={'Change avatar for seat ' + (i + 1)}
+              onClick={() => patch(i, 'avatar', (p.avatar + 1) % 9)}
+            >
+              <Face p={p} />
+            </button>
+          )}
           <input
             aria-label={'Player ' + (i + 1)}
             maxLength="22"
@@ -357,10 +373,14 @@ function App() {
     setToast(text)
     timer.current = setTimeout(() => setToast(''), 2600)
   }
-  const t = useTable(notify, () => {
-    hide()
-    go('table')
-  })
+  const t = useTable(
+    notify,
+    () => {
+      hide()
+      go('table')
+    },
+    prefs.instant,
+  )
   const toggle = () => {
     setAudio(!enabled)
     setEnabled(!enabled)
@@ -401,158 +421,177 @@ function App() {
     </div>
   )
   return (
-    <div
-      className={page === 'table' ? 'app' : 'shell'}
-      data-focus={!prefs.seats}
-      data-motion={t.transition?.type}
-      aria-busy={!!t.transition}
-      onPointerDownCapture={prime}
-      onClickCapture={(e) => {
-        if (t.transition && !e.target.closest('.speaker')) {
-          e.stopPropagation()
-          e.preventDefault()
-        }
-      }}
-    >
-      {page !== 'table' ? (
-        <Lobby {...{ page, go, t, open, enabled, toggle, prefs, change, install, play }} />
-      ) : (
-        <>
-          <header>
-            <button className="brand" aria-label="Home" onClick={() => go('home')}>
-              <img src={asset('/mark.svg')} alt="" />
-              All In
-            </button>
-            <div className="info">
-              <span>
-                Hand <b>#{g.hand}</b>
-              </span>
-              <i />
-              <span title="Blinds">
-                <Coins size={17} />
-                <b>
-                  {fmt(g.small)} / {fmt(g.big)}
-                </b>
-              </span>
-              <i />
-              <span className="street">
-                <i className="live" />
-                {g.phase === 'betting' ? streets[g.street] : g.phase === 'done' ? 'Complete' : 'Showdown'}
-              </span>
-            </div>
-            <nav>
-              <button className="new" onClick={() => open('setup')}>
-                <Plus size={17} /> New game
+    <ShowAvatars.Provider value={prefs.avatars}>
+      <div
+        data-avatars={prefs.avatars}
+        className={page === 'table' ? 'app' : 'shell'}
+        data-instant={prefs.instant}
+        data-focus={!prefs.seats}
+        data-motion={t.transition?.type}
+        aria-busy={!!t.transition}
+        onPointerDownCapture={prime}
+        onClickCapture={(e) => {
+          if (t.transition && !e.target.closest('.speaker')) {
+            e.stopPropagation()
+            e.preventDefault()
+          }
+        }}
+      >
+        {page !== 'table' ? (
+          <Lobby {...{ page, go, t, open, enabled, toggle, prefs, change, install, play }} />
+        ) : (
+          <>
+            <header>
+              <button className="brand" aria-label="Home" onClick={() => go('home')}>
+                <img src={asset('/mark.svg')} alt="" />
+                All In
               </button>
-              <button
-                className="navIcon"
-                aria-label="Players"
-                title="Players"
-                onClick={() => open('players')}
-              >
-                <Users />
-                <span>{g.players.length}</span>
-              </button>
-              <button
-                className="navIcon speaker"
-                aria-label={enabled ? 'Mute sounds' : 'Enable sounds'}
-                title={enabled ? 'Mute sounds' : 'Enable sounds'}
-                onClick={toggle}
-              >
-                {enabled ? <Volume2 /> : <VolumeX />}
-              </button>
-              <button aria-label="Table menu" className="icon" onClick={() => open('menu')}>
-                <Ellipsis />
-              </button>
-            </nav>
-          </header>
-          <Table t={t} open={open} />
-          <Controls
-            key={t.session + '-' + g.hand + '-' + g.log.length + '-' + g.turn}
-            t={t}
-            open={open}
-            notify={notify}
-          />
-        </>
-      )}
-      {panel ? (
-        <Dialog key={panel} title={titles[panel]} hide={hide}>
-          {panel === 'menu' && (
-            <>
-              <button className="row pick" onClick={() => visit('home')}>
-                <House size={19} />
-                Home
-                <ChevronRight className="push" size={18} />
-              </button>
-              {menu(Plus, 'New game', 'setup')}
-              {menu(Layers, 'Players & stacks', 'players')}
-              {menu(History, 'Hand history', 'history')}
-              <button className="row pick" onClick={() => visit('standings')}>
-                <ChartNoAxesColumn size={19} />
-                Standings
-                <ChevronRight className="push" size={18} />
-              </button>
-              {menu(Layers, 'Hand rankings', 'ranks')}
-              {menu(BookOpen, 'How to play', 'rules')}
-              <button className="row pick" onClick={() => visit('settings')}>
-                <Settings2 size={19} />
-                Settings
-                <ChevronRight className="push" size={18} />
-              </button>
-              <p>Pass & play · No-limit Texas Hold’em</p>
-            </>
-          )}
-          {panel === 'ranks' && <Ranks />}
-          {panel === 'setup' && <Setup t={t} />}
-          {panel === 'players' && <Players t={t} notify={notify} />}
-          {panel === 'result' && g.phase !== 'betting' && <Results t={t} hide={hide} />}
-          {panel === 'history' &&
-            g.log
-              .slice()
-              .reverse()
-              .map((entry, i) => (
-                <div className="row log" key={i}>
-                  <small>
-                    #{entry.hand} · {streets[entry.street]}
-                  </small>
-                  {entry.text}
-                </div>
-              ))}
-          {panel === 'rules' && (
-            <>
-              <h3>Deal real cards</h3>
-              <p>
-                Enter names clockwise in New game. Choose D for the dealer. The small and big blinds post
-                automatically. The card backs mark live hands.
-              </p>
-              <h3>Pass the device</h3>
-              <p>
-                Tap chips to build a bet, or hold a chip to repeat. Tap Raise to edit the street total. Hold
-                any main action until it fills to confirm. Release early or slide off to cancel.
-              </p>
-              <p>
-                Push one chip up (left in phone landscape) or drag it to the pot. Release when the ring lights
-                to bet the displayed total. Below the minimum, it stays in your draft. Pull back to cancel.
-              </p>
-              <p>
-                Swipe the bar under the chips toward the pot or tap All in to commit your remaining stack
-                immediately. Use Undo to reverse the last move. Follow the round at the top to deal the
-                community cards. Three cards flip on the flop, then one on the turn and one on the river. A
-                gold symbol simply marks a dealt card. You choose the winners.
-              </p>
-              <h3>Settle up</h3>
-              <p>
-                Choose the winners of each pot from the real cards. Select multiple names for ties. Add chips
-                under Players between hands.
-              </p>
-            </>
-          )}
-          {message}
-        </Dialog>
-      ) : (
-        message
-      )}
-    </div>
+              <div className="info">
+                <span>
+                  Hand <b>#{g.hand}</b>
+                </span>
+                <i />
+                <span title="Blinds">
+                  <Coins size={17} />
+                  <b>
+                    {fmt(g.small)} / {fmt(g.big)}
+                  </b>
+                </span>
+                <i />
+                <span className="street">
+                  <i className="live" />
+                  {g.phase === 'betting' ? streets[g.street] : g.phase === 'done' ? 'Complete' : 'Showdown'}
+                </span>
+              </div>
+              <nav>
+                <button className="new" onClick={() => open('setup')}>
+                  <Plus size={17} /> New game
+                </button>
+                <button
+                  className="navIcon"
+                  aria-label="Players"
+                  title="Players"
+                  onClick={() => open('players')}
+                >
+                  <Users />
+                  <span>{g.players.length}</span>
+                </button>
+                <button
+                  className="navIcon speaker"
+                  aria-label={enabled ? 'Mute sounds' : 'Enable sounds'}
+                  title={enabled ? 'Mute sounds' : 'Enable sounds'}
+                  onClick={toggle}
+                >
+                  {enabled ? <Volume2 /> : <VolumeX />}
+                </button>
+                <button aria-label="Table menu" className="icon" onClick={() => open('menu')}>
+                  <Ellipsis />
+                </button>
+              </nav>
+            </header>
+            <Table t={t} open={open} />
+            <Controls
+              key={t.session + '-' + g.hand + '-' + g.log.length + '-' + g.turn}
+              t={t}
+              open={open}
+              notify={notify}
+            />
+          </>
+        )}
+        {panel ? (
+          <Dialog key={panel} title={titles[panel]} hide={hide}>
+            {panel === 'menu' && (
+              <>
+                <button className="row pick" onClick={() => visit('home')}>
+                  <House size={19} />
+                  Home
+                  <ChevronRight className="push" size={18} />
+                </button>
+                <button
+                  className="pref menuSwitch"
+                  role="switch"
+                  aria-label="Show avatars"
+                  aria-checked={prefs.avatars}
+                  onClick={() => {
+                    change('avatars')
+                    sound('select')
+                  }}
+                >
+                  <span>Show avatars</span>
+                  <i />
+                </button>
+                {menu(Plus, 'New game', 'setup')}
+                {menu(Layers, 'Players & stacks', 'players')}
+                {menu(History, 'Hand history', 'history')}
+                <button className="row pick" onClick={() => visit('standings')}>
+                  <ChartNoAxesColumn size={19} />
+                  Standings
+                  <ChevronRight className="push" size={18} />
+                </button>
+                {menu(Layers, 'Hand rankings', 'ranks')}
+                {menu(BookOpen, 'How to play', 'rules')}
+                <button className="row pick" onClick={() => visit('settings')}>
+                  <Settings2 size={19} />
+                  Settings
+                  <ChevronRight className="push" size={18} />
+                </button>
+                <p>Pass & play · No-limit Texas Hold’em</p>
+              </>
+            )}
+            {panel === 'ranks' && <Ranks />}
+            {panel === 'setup' && <Setup t={t} prefs={prefs} change={change} />}
+            {panel === 'players' && <Players t={t} notify={notify} />}
+            {panel === 'result' && g.phase !== 'betting' && <Results t={t} hide={hide} />}
+            {panel === 'history' &&
+              g.log
+                .slice()
+                .reverse()
+                .map((entry, i) => (
+                  <div className="row log" key={i}>
+                    <small>
+                      #{entry.hand} · {streets[entry.street]}
+                    </small>
+                    {entry.text}
+                  </div>
+                ))}
+            {panel === 'rules' && (
+              <>
+                <h3>Deal real cards</h3>
+                <p>
+                  Enter names clockwise in New game. Choose D for the dealer. The small and big blinds post
+                  automatically. The card backs mark live hands.
+                </p>
+                <h3>Pass the device</h3>
+                <p>
+                  Tap chips to build a bet, or hold a chip to repeat. Tap Raise to edit the street total. Hold
+                  any main action until it fills to confirm. Release early or slide off to cancel.
+                </p>
+                <p>
+                  Push one chip up (left in phone landscape) or drag it to the pot. Release when the ring
+                  lights to bet the displayed total. Below the minimum, it stays in your draft. Pull back to
+                  cancel. While editing, use the curved arrow to remove one chip, or choose a fraction of the
+                  pot. A raise uses the pot after calling.
+                </p>
+                <p>
+                  Swipe the bar under the chips toward the pot or tap All in to commit your remaining stack
+                  immediately. Use Undo to reverse the last move. Follow the round at the top to deal the
+                  community cards. Three cards flip on the flop, then one on the turn and one on the river. A
+                  gold symbol simply marks a dealt card. You choose the winners.
+                </p>
+                <h3>Settle up</h3>
+                <p>
+                  Choose the winners of each pot from the real cards. Select multiple names for ties. Add
+                  chips under Players between hands.
+                </p>
+              </>
+            )}
+            {message}
+          </Dialog>
+        ) : (
+          message
+        )}
+      </div>
+    </ShowAvatars.Provider>
   )
 }
 createRoot(document.getElementById('root')).render(<App />)
