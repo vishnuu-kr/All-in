@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from 'react'
 import { potArt } from './art'
 import { format as fmt, sum } from './game'
 import { celebrate, lightBurst } from './light'
-import { sound } from './sound'
+import { sound, chipContact } from './sound'
+import { chipLayer } from './chipScene'
 import { rackHeights } from './pile'
 
 function midpoint(el) {
@@ -10,7 +11,7 @@ function midpoint(el) {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }
 
-// One composited layer for each chip. Paths are calculated once, never during a frame.
+// Short-lived light and impact effects run independently of the chip clock.
 function effect(node, frames, duration, delay) {
   document.body.append(node)
   const a = node.animate(frames, { duration, delay, fill: 'both' })
@@ -165,7 +166,7 @@ function flash(point, delay, big) {
 
 // The rack and the pot use renders with matching camera angles. Sample one
 // parabolic toss, then two damped bounces. The final frame is the actual puck.
-function fly(node, source, landing, duration, delay, mode, index, baseSize, accent = false) {
+function fly(node, source, landing, duration, delay, mode, index, baseSize, tracks, accent = false) {
   const payout = mode === 'win'
   const big = mode === 'all' || payout
   // Flight nodes are inside the table. Convert viewport deltas back to local coordinates.
@@ -195,7 +196,13 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
       (source.x + landing.x) / 2 + sign * spread * (0.45 + phase * 0.55),
     ),
   )
-  const bend = lane - (source.x + landing.x) / 2
+  // Fan a payout around the winner's name, converging on rack columns.
+  const acrossTable = docking && innerHeight > innerWidth
+  const side = landing.x < innerWidth / 2 ? -1 : 1
+  const channel = acrossTable ? innerWidth * (0.5 + side * (0.31 + phase * 0.07)) : lane
+  const bend = dir * (channel - (source.x + landing.x) / 2)
+  const samples = []
+  const color = Number(node.dataset.color)
   const frames = Array.from({ length: 41 }, (_, i) => {
     const t = i / 40
     const travel = Math.min(1, t / (payout && !docking ? 0.96 : 0.8))
@@ -210,7 +217,7 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
     const x =
       (landing.x - source.x) * dir * (payout ? u : u - 1) +
       (source.vx || 0) * flick +
-      arc * bend +
+      arc * bend * (acrossTable ? 0.72 + 0.62 * u : 1) +
       sign * bounce * 2.3
     const y =
       (landing.y - source.y) * dir * (payout ? u : u - 1) +
@@ -229,6 +236,25 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
     const scale =
       (payout ? 1 + (endScale - 1) * u * u : 1 + (ratio - 1) * (1 - u)) + arc * (mode === 'all' ? 0.35 : 0.18)
     const yaw = (big && index % 6 === 1 ? 360 * u : 24 * arc) * sign
+    // Project the same toss into viewport coordinates. Start with the actual
+    // orientation at release and converge on the rack/pot camera at contact.
+    const base = payout ? source : landing
+    const startElevation = source.elevation ?? (payout ? 26 : 42)
+    const finishElevation = docking ? 42 : 26
+    const pitch = startElevation + (finishElevation - startElevation) * u
+    const elevation = Math.min(82, pitch + (big && index % 6 === 1 ? -65 * arc : tilt * (big ? 0.5 : 0.74)))
+    const bank = (source.bank || 0) * (1 - u) + sign * arc * (big ? 21 : 12) + bounce * sign * 4
+    const lift = (source.lift || 0) * (1 - u) + arc * rise + bounce * (big ? 8 : 5)
+    const margin = baseSize * scale * 0.49
+    samples.push({
+      x: Math.min(innerWidth - margin, Math.max(margin, base.x + x * dir)),
+      y: base.y + y * dir,
+      diameter: baseSize * scale,
+      angle: roll,
+      elevation,
+      bank,
+      lift,
+    })
     return {
       transform:
         `translate3d(${x}px,${y}px,0) perspective(380px) rotateX(${tilt}deg) rotateY(${yaw}deg) rotate(${roll}deg) scale(${scale}) ${stamp}`.trim(),
@@ -240,8 +266,95 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
       zIndex: (payout ? i > 0 : i < 32) ? 200 - index : parseInt(node.style.zIndex) || 1,
     }
   })
+  tracks.push({
+    node,
+    color,
+    delay,
+    duration,
+    frames,
+    samples,
+    label: source.label,
+    landing,
+    contact: delay + duration * (payout && !docking ? 0.96 : 0.8),
+  })
   node.classList.add('flight')
-  return node.animate(frames, { duration, delay, fill: 'both' })
+  // A single transfer clock drives the entire pile. Do not create a separate
+  // compositor layer for every chip of an all-in or payout.
+  if (!big) return node.animate(frames, { duration, delay, fill: 'both' })
+}
+
+// One transparent drawing surface for the entire transfer. Hand settled chips
+// back to the pile as they land, leaving its native layer order intact.
+function flightScene(tracks, dir, mode) {
+  let scene = chipLayer(dir, mode)
+  const payout = mode === 'win'
+  const bulk = payout || mode === 'all'
+  const fallback = []
+  function useSprites(time) {
+    if (!bulk) return
+    for (const { node, frames, duration, delay } of tracks) {
+      node.style.removeProperty('visibility')
+      fallback.push(node.animate(frames, { duration, delay: delay - time, fill: 'both' }))
+    }
+  }
+  if (!scene) useSprites(0)
+  let nextSound = 0
+  let nextContact = 0
+  const contacts = [...tracks].sort((a, b) => a.contact - b.contact)
+  const close = () => {
+    scene?.close()
+    for (const animation of fallback) animation.cancel()
+    for (const { node } of tracks) {
+      node.classList.remove('flight')
+      node.style.removeProperty('visibility')
+    }
+  }
+  function paint(time) {
+    while (nextContact < contacts.length && contacts[nextContact].contact <= time) {
+      const hit = contacts[nextContact++]
+      if (tracks.length > 1 && time >= nextSound && time - hit.contact < 85) {
+        chipContact(hit.landing.x, hit.color, mode === 'all' ? 0.24 : payout ? 0.2 : 0.15)
+        nextSound = time + (payout ? 46 : 36)
+      }
+    }
+    if (!scene) return
+    const poses = []
+    for (const { samples, node, delay, duration, frames, color, label } of tracks) {
+      const progress = (time - delay) / duration
+      if (progress >= 1 && payout) {
+        node.style.visibility = 'hidden'
+        continue
+      }
+      if (progress >= 1 || (payout && progress < 0)) {
+        if (node.style.visibility) node.style.removeProperty('visibility')
+        continue
+      }
+      if (!node.style.visibility) node.style.visibility = 'hidden'
+      const frame = Math.max(0, progress) * (samples.length - 1)
+      const j = Math.min(samples.length - 2, Math.floor(frame)),
+        mix = frame - j
+      const a = samples[j],
+        b = samples[j + 1]
+      const opacity = frames[j].opacity * (1 - mix) + frames[j + 1].opacity * mix
+      if (opacity < 0.01) continue
+      const pose = { color, opacity, label: progress < 0.2 ? label : '', order: delay }
+      for (const key of ['x', 'y', 'diameter', 'angle', 'bank', 'elevation', 'lift'])
+        pose[key] = a[key] + (b[key] - a[key]) * mix
+      poses.push(pose)
+    }
+    poses.sort(
+      (a, b) =>
+        dir * (a.y - b.y) + 1.45 * (a.lift - b.lift) + (mode === 'all' ? (b.order - a.order) * 0.15 : 0),
+    )
+    // Preserve flight progress if the browser evicts the canvas.
+    if (!scene.paint(poses)) {
+      scene.close()
+      scene = null
+      useSprites(time)
+      if (!bulk) for (const { node } of tracks) node.style.removeProperty('visibility')
+    }
+  }
+  return { paint, close }
 }
 
 // Measure once before any rack writes. Reveal only whole layers, synchronized
@@ -293,6 +406,8 @@ function transfer(root, tx) {
   const chipSize = chips[0]?.offsetWidth || 48
   const positions = new Map(chips.map((chip) => [chip, midpoint(chip)]))
   const center = midpoint(pile)
+  const rows = Array.from(positions.values(), (p) => p.y)
+  if (rows.length) center.y = (Math.min(...rows) + Math.max(...rows)) / 2
   const pot = root.querySelector('#pot strong')
   const animations = []
   const actor = root.querySelector('.front')
@@ -301,8 +416,9 @@ function transfer(root, tx) {
   const targets = []
   const counters = []
   const extras = []
+  const tracks = []
   const singlePush = tx.origins && Object.keys(tx.origins).length === 1
-  const oneChip = singlePush && !big && tx.arrivals.length === 1
+  const oneChip = tx.selected && !big && tx.arrivals.length === 1
   const duration = big ? 610 : singlePush ? 355 : tx.type === 'raise' ? 475 : 385
   const intro = win ? 280 : all && !tx.origins ? 130 : 0
   const stagger = win ? 445 : all ? 510 : oneChip ? 0 : tx.type === 'raise' ? 178 : 100
@@ -363,7 +479,7 @@ function transfer(root, tx) {
         ? col.point(Math.round(col.from + (col.to - col.from) * fraction))
         : { x: target.x + (Math.random() - 0.5) * 26, y: target.y + (Math.random() - 0.5) * 20 }
       const delay = intro + fraction * stagger
-      animations.push(fly(chip, from, dest, duration, delay, tx.type, i, chipSize))
+      fly(chip, from, dest, duration, delay, tx.type, i, chipSize, tracks)
     })
     rack.forEach((col, i) => {
       const node = col.node
@@ -399,7 +515,7 @@ function transfer(root, tx) {
     const seatOrigin = rack.length ? null : midpoint(actor)
     const displaced = rack.reduce((n, col) => n + col.from - col.to, 0)
     const count =
-      all || release
+      all || release || tx.selected
         ? newChips.length
         : Math.max(newChips.length, Math.min(displaced, 18), tx.type === 'raise' ? 5 : 2)
     // Calls and raises get extra motion under the pile. All-ins use exactly the visible rack.
@@ -412,6 +528,7 @@ function transfer(root, tx) {
       if (!real) {
         chip.className = 'puck extra'
         chip.src = potArt(color)
+        chip.dataset.color = color
         chip.alt = ''
         pile.append(chip)
         extras.push(chip)
@@ -422,7 +539,12 @@ function transfer(root, tx) {
       const origin = origins.length > 1 && tx.origins[color]
       const startPoint =
         (i === 0 ? release : null) ||
-        (origin && { ...origin, y: origin.y + dir * lifted * origin.size * 0.0635 }) ||
+        (origin && {
+          ...origin,
+          x: origin.x - dir * Math.sin(((origin.bank || 0) * Math.PI) / 180) * lifted * origin.size * 0.0635,
+          y: origin.y + dir * lifted * origin.size * 0.0635,
+          angle: origin.angle + (lifted ? ((lifted * 17) % 29) - 14 : 0),
+        }) ||
         col?.point(col.from - lifted) ||
         seatOrigin
       const animation = fly(
@@ -434,9 +556,10 @@ function transfer(root, tx) {
         tx.type,
         i,
         chipSize,
+        tracks,
         !real,
       )
-      if (!real) animation.onfinish = () => chip.remove()
+      if (!real && animation) animation.onfinish = () => chip.remove()
       if (!used.has(color) && rack[color]) {
         used.add(color)
         animations.push(
@@ -460,7 +583,7 @@ function transfer(root, tx) {
             fill: 'backwards',
           }),
         )
-      animations.push(animation)
+      if (animation) animations.push(animation)
     }
     impact(center, big, intro + duration * 0.8)
     if (tx.type === 'raise') flash(center, end - 134, false)
@@ -504,9 +627,12 @@ function transfer(root, tx) {
       ],
     )
   }
+  const scene = flightScene(tracks, dir, tx.type)
+  scene.paint(0)
   let frame
   function tick() {
     const elapsed = clock.currentTime ?? 0
+    scene.paint(elapsed)
     const rackProgress = Math.max(
       0,
       Math.min(1, (elapsed - (win ? land : intro) - 18) / Math.max(1, stagger)),
@@ -546,7 +672,7 @@ function transfer(root, tx) {
         { duration: big ? 525 : 305 },
       )
     },
-    land + stagger * 0.5,
+    land + stagger * (win ? 0.62 : all ? 0.18 : 0.5),
   )
   let active = true
   const finish = () => {
@@ -563,6 +689,7 @@ function transfer(root, tx) {
   const fallback = setTimeout(finish, end + 450)
   return () => {
     active = false
+    scene.close()
     clearTimeout(hit)
     clearTimeout(fallback)
     cancelAnimationFrame(frame)

@@ -224,6 +224,7 @@ export function useTable(notify, hide, instant = false) {
           settle,
           interrupt: settle,
           origins: action.origins,
+          selected: !!action.colors?.length,
         }
         // The last fold has two beats, but is still just one undoable action.
         if (type === 'win' && action.type === 'fold') {
@@ -253,7 +254,7 @@ export function useTable(notify, hide, instant = false) {
           at: Date.now(),
         })
       save(next, [...past.slice(-24), snapshot(game)], [], effect)
-      sound(cue === 'raise' && arrivals.length === 1 && action.origins ? 'toss' : cue)
+      sound(cue === 'raise' && arrivals.length === 1 && action.colors?.length ? 'toss' : cue)
     } catch (e) {
       notify(e.message)
     }

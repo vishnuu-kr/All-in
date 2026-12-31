@@ -71,11 +71,13 @@ Run `npm test` for the rules. Set LONG_RUN=1 for 10,000 seeded hands. Run `node 
 
 [Rules and research](RULES.md) 
 
-The home illustration and chips are original Blender models rendered with Cycles. The images in public are ready to use. To regenerate, install bpy 5.1.2 for Python 3.13, then run `python design/chips.py`, `python design/chips.py hero`, and `node design/pack.mjs`. The game uses pre-rendered transparent layers so the amount and height can change without requiring WebGL.
+The home illustration and chips are original Blender models rendered with Cycles. The images in public are ready to use. To regenerate, install bpy 5.1.2 for Python 3.13, then run `python design/chips.py`, `python design/chips.py hero`, and `node design/pack.mjs`. The stationary stacks use pre-rendered transparent layers. During a drag, bet or payout, a Canvas 2D renderer projects the moving cylinders at changing angles. It uses the same proportions as the Blender chips. Sound follows the speed of the drag and the timing of landings. Browsers without Web Audio use local WAV playback. Instant and reduced-motion modes skip the flight.
 
 Run `node tests/audit.mjs` and `node tests/audit.mjs --webkit` for mobile validation, oversized chip previews, side pots, refunds, standings, saved sessions, and filtered exports.
 
 Run `node tests/auditplus.mjs` and `node tests/auditplus.mjs --webkit` for independent winner selection, chip counter resets, Omaha seat cards and single-chip landings.
+
+Run `node tests/chip-scene.mjs` and `node tests/chip-scene.mjs --webkit` to check pickup, payouts, muted audio, and cleanup on cancellation and interruption.
 
 Run `node tests/iphone.mjs` for WebKit iPhone screen profiles, first-paint chip checks, simulated safe areas, taps and pointer gestures. Run `node tests/iphone.mjs --touch` for continuous touch, interruptions and multi-touch cancellation in Chrome. These checks use emulation.
 

@@ -99,12 +99,6 @@
       #fff3
     );
 }
-#root .chips .liveToken .clay:last-of-type:after {
-  background:
-    linear-gradient(130deg, #fffbeb59, transparent 31% 60%, #100e240a 75%, #fdfaff44),
-    linear-gradient(180deg, transparent 76%, #140b0059);
-  box-shadow: inset 0 1px #fff9db70;
-}
 #root .app .actions .hold.fold {
   background: linear-gradient(150deg, #342a30, #221b21 78%);
   color: #ffb6b2;
@@ -287,4 +281,110 @@
     height: 15px;
     left: -2px;
   }
+}
+/* The moving solids never intercept a tap on the table. */
+.chipScene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 21;
+}
+canvas.carried {
+  height: auto;
+  max-width: none;
+  filter: drop-shadow(0 var(--lift) 6px #0009) drop-shadow(0 0 3px #ffdda323);
+}
+#root .app[data-drag='stack'] .chips button {
+  opacity: 0.18;
+}
+#root .app[data-drag='chip'] .chips button[data-push] .clay:last-of-type {
+  opacity: 0.24;
+}
+#root .app[data-drag='chip'] .chips button[data-push] b {
+  opacity: 0.38;
+}
+/* A low grazing light on the felt, with a cool key on the ceramic edges. */
+#root .app .chips::before {
+  background:
+    radial-gradient(ellipse 49% 24% at 50% 82%, #a5784030, transparent),
+    radial-gradient(ellipse 40% 44% at var(--gleam, 50%) 57%, #6f88b926, transparent);
+}
+#root .app .chips .liveToken::before,
+#root .app .awardRack .liveToken::before {
+  opacity: 0.36;
+  filter: blur(1px);
+  mask-image: linear-gradient(transparent 45%, #0004 70%, black 99%);
+}
+#root .app .editing .chips .liveToken::before {
+  mask-image: linear-gradient(transparent 73%, black);
+}
+#root .app .chips button:before {
+  background: radial-gradient(ellipse closest-side, #000 32%, #000b 64%, transparent);
+}
+#root .app .chips .clay:last-of-type:after,
+#root .app .awardRack .clay:last-of-type:after {
+  background:
+    radial-gradient(ellipse 64% 52% at 34% 9%, #e5f2ff3d, transparent),
+    linear-gradient(128deg, transparent 10%, #fff2 21%, transparent 27% 66%, #1b0a1521 81%, #ffeec047),
+    linear-gradient(180deg, transparent 78%, #06030b77);
+  box-shadow:
+    inset 0 1px #fff6cb8c,
+    inset 0 -1px #12070e54;
+}
+#root .app[data-drag] .magnet {
+  transform: scaleY(0.74);
+  border-color: #f9d8aa9c;
+  background: radial-gradient(transparent 50%, #ffd39110 76%, #e795402b);
+}
+#root .app[data-ready='true'] .magnet {
+  border: 1.5px solid #ffdfa3;
+  box-shadow:
+    0 0 22px #ffc17057,
+    inset 0 0 18px #f8cb7936;
+}
+#root .app[data-ready='true'] .magnet:after {
+  animation-iteration-count: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root .app[data-instant='false'][data-phase='done']:not([data-motion]) .awardRack .liveToken::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: auto 1% calc(9cqw + var(--top) * var(--pitch));
+    aspect-ratio: 1/0.66;
+    border-radius: 50%;
+    background: linear-gradient(116deg, transparent 43%, #fffacf 50%, transparent 57%) 110% 0 / 280% 100%;
+    animation: collectGlint 0.48s ease-out both;
+    animation-delay: calc(var(--column, 0) * 55ms);
+  }
+  @keyframes collectGlint {
+    from {
+      opacity: 0;
+      background-position: 110% 0;
+    }
+    40% {
+      opacity: 0.58;
+    }
+    to {
+      opacity: 0;
+      background-position: 0 0;
+    }
+  }
+}
+/* Keep the bulk animation on one surface and the light on the table. */
+#root .app:is([data-motion='all'], [data-motion='win']) .pile .flight {
+  will-change: auto;
+  filter: none;
+}
+#root .app:is([data-motion='all'], [data-motion='win']) .stage::before {
+  box-shadow: none;
+}
+#root .app[data-motion] .board {
+  filter: none;
+  opacity: 0.16;
+}
+#root .app[data-motion] .liveToken {
+  filter: none;
 }

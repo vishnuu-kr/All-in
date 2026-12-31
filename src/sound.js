@@ -85,15 +85,73 @@ function hit(index, delay, offset, duration, speed, gain, pan = 0) {
 }
 // A filtered rush followed by a low, short impact under the recorded chip sounds.
 let noise
-function sweep(span = 0.52, gain = 0.2, peak = 1900, delay = 0) {
-  const t = context.currentTime + delay
+function noiseBuffer() {
   if (!noise) {
     noise = context.createBuffer(1, Math.round(context.sampleRate * 0.65), context.sampleRate)
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
   }
+  return noise
+}
+
+// One continuous, velocity-controlled felt scrape. Decay between pointer
+// events so the rack goes quiet as soon as the hand stops.
+export function dragSound(stack) {
+  if (!context || !audible || document.hidden || document.querySelector('[data-quiet=true]')) return
   const src = context.createBufferSource()
-  src.buffer = noise
+  const volume = context.createGain()
+  const filter = context.createBiquadFilter()
+  const stereo = context.createStereoPanner?.()
+  src.buffer = noiseBuffer()
+  src.loop = true
+  volume.gain.value = 0
+  filter.type = 'bandpass'
+  filter.Q.value = 0.85
+  src.connect(filter).connect(volume)
+  if (stereo) volume.connect(stereo).connect(master)
+  else volume.connect(master)
+  src.start()
+  let last = 0
+  let lastClick = 0
+  return {
+    move(speed, x) {
+      const now = context.currentTime
+      if (now - last < 0.014) return
+      last = now
+      const pan = Math.max(-0.7, Math.min(0.7, (x / innerWidth) * 1.4 - 0.7))
+      stereo?.pan.setTargetAtTime(pan, now, 0.02)
+      filter.frequency.setTargetAtTime(320 + speed * (stack ? 1100 : 1650), now, 0.018)
+      volume.gain.cancelScheduledValues(now)
+      volume.gain.setTargetAtTime((stack ? 0.105 : 0.068) * speed, now, 0.012)
+      volume.gain.setTargetAtTime(0, now + 0.04, 0.035)
+      if (stack && speed > 0.35 && now - lastClick > 0.095) {
+        lastClick = now
+        hit(0, 0, 0, 0.086, 1.13 - speed * 0.23, 0.16 * speed, pan)
+      }
+    },
+    stop() {
+      const now = context.currentTime
+      volume.gain.cancelScheduledValues(now)
+      volume.gain.setTargetAtTime(0, now, 0.009)
+      src.stop(now + 0.05)
+    },
+  }
+}
+
+// Only the most audible contacts get a voice during a large transfer.
+// This runs on the same animation clock as the falling layers.
+export function chipContact(x, color, weight) {
+  if (!audible || !context || document.hidden || document.querySelector('[data-quiet=true]')) return
+  const pan = Math.max(-0.75, Math.min(0.75, (x / innerWidth - 0.5) * 1.7))
+  const rate = 1.17 - color * 0.062 + Math.random() * 0.07
+  hit(0, 0, 0, 0.112, rate, weight, pan)
+  hit(0, 0.018, 0.178, 0.12, rate * 0.85, weight * 0.55, pan * 0.5)
+}
+
+function sweep(span = 0.52, gain = 0.2, peak = 1900, delay = 0) {
+  const t = context.currentTime + delay
+  const src = context.createBufferSource()
+  src.buffer = noiseBuffer()
   const filter = context.createBiquadFilter()
   filter.type = 'bandpass'
   filter.frequency.setValueAtTime(180, t)
@@ -165,7 +223,7 @@ export function sound(type, preview = false) {
     lastTap = now
   }
   prime()
-  if (quiet && context) {
+  if (quiet) {
     const choice = [
       'all',
       'impact',
@@ -178,15 +236,19 @@ export function sound(type, preview = false) {
       'check',
       'deal',
     ].includes(type)
-    if (choice || preview || type.startsWith('chip'))
+    if (!choice && !preview && !type.startsWith('chip')) return
+    if (context) {
       hit(type === 'fold' ? 2 : 0, 0, 0, 0.16, choice ? 0.86 : 1.18, choice ? 0.22 : 0.1)
-    return
+      return
+    }
   }
   if (!context) {
     const player = new Audio(
-      asset(files[['flip', 'fold'].includes(type) ? 2 : ['win', 'all', 'raise'].includes(type) ? 1 : 0]),
+      asset(
+        files[['flip', 'fold'].includes(type) ? 2 : !quiet && ['win', 'all', 'raise'].includes(type) ? 1 : 0],
+      ),
     )
-    player.volume = (0.45 * level) / 100
+    player.volume = ((quiet ? 0.15 : 0.45) * level) / 100
     htmlPlayers.add(player)
     player.onended = () => htmlPlayers.delete(player)
     player.play().catch(() => htmlPlayers.delete(player))
@@ -308,47 +370,28 @@ export function sound(type, preview = false) {
       thud(0.18, 0.76, 0.33)
       break
     case 'impact':
-      scatter(9, 0, 0.22)
+      scatter(4, 0, 0.14)
       hit(1, 0.09, 0.15, 0.33, 0.82, 0.2, 0.32)
       rim(0.06, 0.065, 0.92)
       impact()
-      hit(1, 0, 0.04, 0.51, 1.21, 0.55)
+      hit(1, 0, 0.04, 0.34, 1.21, 0.32)
       thud(0.12, 0.8, 0.39)
       tap(0.28, 1.08, 0.29)
       break
     case 'all':
-      scatter(5, 0.04, 0.24)
-      hit(1, 0.3, 0.12, 0.55, 0.81, 0.28, -0.42)
-      hit(1, 0.51, 0.11, 0.53, 1.04, 0.31, 0.49)
-      sweep()
-      impact()
-      thud(0, 0.68)
-      tap(0.06, 0.95)
-      hit(1, 0.145, 0, 0.94, 1.08, 0.76)
-      thud(0.43, 0.75, 0.43)
-      tap(0.68, 1.14, 0.32)
-      thud(0.76, 0.65, 0.37)
-      tap(0.915, 1.07, 0.27)
-      thud(1.04, 0.87, 0.3)
+      // Release from the rack. Subsequent clacks come from actual landings.
+      thud(0, 0.69, 0.48)
+      scatter(4, 0.025, 0.2)
+      hit(1, 0.08, 0.04, 0.49, 0.9, 0.36, -0.2)
+      sweep(0.48, 0.16, 1540)
       break
     case 'win':
-      scatter(7, 0.32, 0.22)
-      scatter(7, 1.17, 0.25)
-      rim(1.31, 0.085, 1.1)
-      impact(0.82, 1.27)
-      sweep()
-      impact(0.52, 0.14)
-      sweep(0.44, 0.14, 2700, 0.63)
-      hit(1, 0.87, 0.08, 0.58, 1.22, 0.4)
-      tap(1.24, 1.43, 0.22)
-      thud(1.31, 0.76, 0.24)
-      hit(2, 0.225, 0.03, 0.19, 0.7, 0.28)
-      thud(0.72, 0.68, 0.34)
-      tap(0.91, 1.02, 0.35)
-      tap(1.04, 1.14, 0.21)
-      thud(0.04, 0.64, 0.52)
-      hit(1, 0.26, 0, 0.94, 0.92, 0.66)
-      tap(0.51, 1.1, 0.23)
+      thud(0.03, 0.7, 0.51)
+      rim(0.045, 0.064, 1.07)
+      sweep(0.54, 0.15, 1860)
+      hit(1, 0.26, 0, 0.58, 0.95, 0.4)
+      scatter(4, 0.29, 0.17)
+      sweep(0.42, 0.115, 2590, 0.48)
       break
     case 'deal':
       for (let i = 0; i < 4; i++) hit(2, i * 0.077, 0, 0.18, 1.28 + i * 0.08, 0.29)

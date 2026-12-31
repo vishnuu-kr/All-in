@@ -38,7 +38,7 @@ export function Chip({ i, value, count = 3 }) {
       className={'token liveToken c' + i}
       data-height={count}
       data-color={i}
-      style={{ '--skin': 'url("' + texture + '")', '--top': count - 1 }}
+      style={{ '--skin': 'url("' + texture + '")', '--top': count - 1, '--column': i }}
     >
       {Array.from({ length: count }, (_, j) => (
         <i key={j} className="clay" style={{ '--level': j }}>
@@ -670,10 +670,19 @@ function Controls({ t, open, amount, setAmount }) {
   function addChip(el, i) {
     if (el?.disabled || t.transition) return
     if (el && !t.instant && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.querySelector('.token').animate(
-        [{ scale: '1' }, { scale: '.935', filter: 'brightness(1.26)' }, { scale: '1' }],
-        { duration: 225, easing: 'ease-out' },
-      )
+      // Peel the upper chip away, then let its rim catch the stack.
+      for (const layer of el.querySelectorAll('.clay:last-of-type, .token b')) {
+        layer.animate(
+          [
+            { transform: 'translateY(0)' },
+            { transform: 'translateY(-5px) rotate(-4deg)', filter: 'brightness(1.22)', offset: 0.33 },
+            { transform: 'translateY(1px)', offset: 0.69 },
+            { transform: 'translateY(-1px)', offset: 0.84 },
+            { transform: 'translateY(0)' },
+          ],
+          { duration: 215, easing: 'ease-out' },
+        )
+      }
     }
     sound('chip' + i)
     setDraftSteps((previous) => [...previous.slice(-99), { amount, colors, counts, suggested }])

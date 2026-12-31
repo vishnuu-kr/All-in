@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { potArt } from './art'
-import { sound } from './sound'
+import { carriedChip } from './chipScene'
+import { sound, dragSound } from './sound'
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const buzz = (ms) => {
@@ -216,19 +217,23 @@ function pickup(g) {
     if (!g.all && g.i !== i) return []
     const box = el.getBoundingClientRect()
     const size = Math.min(85, box.width * (g.all ? 0.85 : 1.03))
-    const img = g.all ? el.cloneNode(true) : new Image()
-    if (!g.all) {
+    const label = el.querySelector('b').textContent
+    const count = g.all ? Number(el.dataset.height) : 1
+    const model = !g.simple && carriedChip(size, i, count, label)
+    const img = model?.img || (g.all ? el.cloneNode(true) : new Image())
+    if (!model && !g.all) {
       img.alt = ''
       img.src = potArt(i)
     }
     img.setAttribute('aria-hidden', 'true')
     img.classList.add('carried')
-    img.style.width = Math.round(size) + 'px'
-    const source = middle(g.all ? el : el.querySelector('b'))
+    if (!model) img.style.width = Math.round(size) + 'px'
+    const source = middle(!model && g.all ? el : el.querySelector('b'))
     fragment.append(img)
-    return [{ img, source, size, i }]
+    return [{ img, source, size, i, model, label, count }]
   })
   document.body.append(fragment)
+  g.audio = dragSound(g.all)
 }
 function follow(g, dx, dy, progress) {
   if (!g.carried) return
@@ -237,29 +242,66 @@ function follow(g, dx, dy, progress) {
   const height = g.y + dy - (g.horizontal ? 0 : (g.all ? 42 : 26) * near * g.dir)
   const clamp = (n, bound, size) => Math.min(bound - size / 2, Math.max(size / 2, n))
   g.origins = {}
-  for (const { img, source, i, size } of g.carried) {
-    const spread = g.all ? (i - 2) * size * (0.73 - progress * 0.29) : 0
-    const arc = g.all ? Math.abs(i - 2) * 7 - 10 : 0
-    const x = clamp(source.x + (aim + spread * g.dir - source.x) * near, innerWidth, size)
+  const speed = g.simple ? 0 : Math.min(1, Math.hypot(g.vx, g.vy) / 1.6)
+  g.audio?.move(speed, aim)
+  g.rack.style.setProperty('--gleam', Math.round((100 * aim) / innerWidth) + '%')
+  for (const { img, source, i, size, model, label, count } of g.carried) {
+    const spacing = g.all ? Math.min(size * (0.93 - progress * 0.23), (innerWidth - size) / 4) : 0
+    const spread = (i - 2) * spacing
+    const arc = g.all ? Math.abs(i - 2) * 10 - 15 : 0
+    const center = g.all ? clamp(aim, innerWidth, size + 4 * spacing) : aim
+    const x = clamp(source.x + (center + spread * g.dir - source.x) * near, innerWidth, size)
     const y = clamp(source.y + (height + arc - source.y) * near, innerHeight, size)
-    const speed = g.simple ? 0 : Math.min(1, Math.hypot(g.vx, g.vy) / 1.6)
     const angle = g.all
       ? (i - 2) * (3 + progress * 3)
       : Math.max(-26, Math.min(26, dx * g.dir * 0.17 + g.vx * 9)) + progress * 10
     const tilt = g.simple ? 0 : near * (g.all ? 4 : 8) + speed * 6
+    if (model) {
+      const bank = g.all
+        ? (i - 2) * 4 * near + g.vx * 3
+        : g.vx * 8 + Math.max(-8, Math.min(8, dx * g.dir * 0.055))
+      const elevation = 42 + near * 12 - tilt * 0.66
+      const top = y + (g.all ? (0.21 - (count - 1) * 0.0635) * size * g.dir * near : 0)
+      const p = {
+        x,
+        y: top,
+        angle,
+        bank,
+        elevation,
+        size,
+        label,
+        vx: g.vx,
+        vy: g.vy,
+        lift: near * (g.all ? 19 : 13) + speed * 6,
+      }
+      g.origins[i] = p
+      img.style.transform = `translate3d(${x}px,${top}px,0) translate(-50%,-50%) rotate(${g.dir === -1 ? 180 : 0}deg)`
+      img.style.setProperty('--lift', Math.round(p.lift) + 'px')
+      if (!g.paint)
+        g.paint = requestAnimationFrame(() => {
+          g.paint = null
+          for (const column of g.carried) column.model?.paint(g.origins[column.i])
+        })
+      continue
+    }
     img.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle + (g.dir === -1 ? 180 : 0)}deg) perspective(400px) rotateX(${tilt}deg)`
     const heightOffset = g.all ? (0.21 - (+img.dataset.height - 1) * 0.0635) * size : 0
     g.origins[i] = { x, y: y + heightOffset * g.dir, size, angle, tilt, vx: g.vx, vy: g.vy }
   }
 }
 function putBack(g, released) {
-  for (const { img, source, i } of g.carried || []) {
+  cancelAnimationFrame(g.paint)
+  g.audio?.stop()
+
+  for (const { img, source, i, model } of g.carried || []) {
     if (released || document.hidden || g.simple || !img.animate) {
       img.remove()
       continue
     }
     const at = g.origins?.[i]
+    if (model && at) model.paint(at)
     const rotation = g.dir === -1 ? 180 : 0
+    if (model) img.style.setProperty('--lift', '4px')
     const anim = img.animate(
       [
         { transform: img.style.transform },
@@ -296,6 +338,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     delete g.app.dataset.ready
     delete g.el.dataset.push
     g.rack.style.removeProperty('--press')
+    g.rack.style.removeProperty('--gleam')
     g.halo?.remove()
     g.message?.remove()
     const allowed =
@@ -395,24 +438,30 @@ export function useRack({ preview, drop, add, allIn, busy }) {
       clearTimeout(g.timer)
       const pot = g.app.querySelector('#pot')
       g.target = middle(pot.querySelector('.pile') || pot)
+      const rows = Array.from(pot.querySelectorAll('.puck'), (chip) => middle(chip).y)
+      if (rows.length) g.target.y = (Math.min(...rows) + Math.max(...rows)) / 2
       g.horizontal = matchMedia('(orientation:landscape) and (max-height:570px)').matches
       g.radius = g.horizontal
         ? Math.min(46, innerHeight * 0.096)
         : Math.min(92, innerHeight * 0.078, innerWidth * 0.17)
       g.radiusX = g.horizontal ? pot.getBoundingClientRect().width / 2 + 24 : g.radius
+      // Keep the aiming ring clear of the amount, retaining the larger hit area.
+      const label = pot.querySelector('.potLabel').getBoundingClientRect()
+      const gap = g.dir === 1 ? label.top - g.target.y : g.target.y - label.bottom
+      const ringY = Math.max(0, g.radius * 0.78 - gap + 5)
       g.app.dataset.drag = g.all ? 'stack' : 'chip'
       g.el.dataset.push = 'true'
       g.halo = document.createElement('div')
       g.halo.className = 'magnet'
       Object.assign(g.halo.style, {
         left: g.target.x + 'px',
-        top: g.target.y + 'px',
+        top: g.target.y - ringY + 'px',
         width: g.radiusX * 2 + 'px',
         height: g.radius * 2 + 'px',
       })
       if (g.dir === -1) {
         g.halo.style.left = innerWidth - g.target.x + 'px'
-        g.halo.style.top = innerHeight - g.target.y + 'px'
+        g.halo.style.top = innerHeight - g.target.y - ringY + 'px'
       }
       g.app.append(g.halo)
       g.message = document.createElement('div')
