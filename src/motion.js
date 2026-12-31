@@ -47,8 +47,9 @@ function tableAction(root, tx) {
   const animations = []
   const folding = tx.type === 'fold'
   if (folding) {
-    const dx = (board.x - origin.x) * 0.82 - Math.min(82, innerWidth * 0.21)
-    const dy = (board.y - origin.y) * 0.71
+    const dir = root.closest('[data-flip=true]') ? -1 : 1
+    const dx = (board.x - origin.x) * 0.82 * dir - Math.min(82, innerWidth * 0.21)
+    const dy = (board.y - origin.y) * 0.71 * dir
     for (const [i, card] of [...cards.children].entries()) {
       const sign = i ? 1 : -1
       animations.push(
@@ -167,6 +168,8 @@ function flash(point, delay, big) {
 function fly(node, source, landing, duration, delay, mode, index, baseSize, accent = false) {
   const payout = mode === 'win'
   const big = mode === 'all' || payout
+  // Flight nodes are inside the table. Convert viewport deltas back to local coordinates.
+  const dir = node.closest('[data-flip=true]') ? -1 : 1
   const docking = payout && landing.size
   const sign = index % 2 ? 1 : -1
   const phase = ((index * 37 + 13) % 31) / 31
@@ -198,8 +201,8 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
     const arc = 4 * u * (1 - u)
     const bounce =
       i <= 20 || (payout && !docking) ? 0 : i < 24 ? [0, 0.9, 0.62, 0][i - 20] : i === 24 ? 0.24 : 0
-    const x = (landing.x - source.x) * (payout ? u : u - 1) + arc * bend + sign * bounce * 2.3
-    const y = (landing.y - source.y) * (payout ? u : u - 1) - arc * rise - bounce * (big ? 8 : 5)
+    const x = (landing.x - source.x) * dir * (payout ? u : u - 1) + arc * bend + sign * bounce * 2.3
+    const y = (landing.y - source.y) * dir * (payout ? u : u - 1) - arc * rise - bounce * (big ? 8 : 5)
     const roll =
       (source.angle || 0) * (1 - u) +
       (big && index % 5 === 0 ? 360 * sign * u : turn * arc) +
@@ -233,7 +236,8 @@ function prepareRack(root, tx) {
   const to = rackHeights(player, player.stack - (win ? 0 : tx.paid))
   const nodes = root.closest('.app').querySelectorAll(win ? '.awardRack .liveToken' : '.chips .liveToken')
   return Array.from(nodes, (node, i) => {
-    const { width, bottom, left } = node.getBoundingClientRect()
+    const flipped = root.closest('[data-flip=true]')
+    const { width, bottom, left, top } = node.getBoundingClientRect()
     const layers = [...node.querySelectorAll('.clay')]
     let current = layers.length
     return {
@@ -243,7 +247,8 @@ function prepareRack(root, tx) {
       point(depth) {
         return {
           x: left + width / 2,
-          y: bottom - width * (0.414 + Math.max(0, depth - 1) * 0.0635),
+          y:
+            (flipped ? top : bottom) - (flipped ? -1 : 1) * width * (0.414 + Math.max(0, depth - 1) * 0.0635),
           size: width,
         }
       },
@@ -284,6 +289,7 @@ function transfer(root, tx) {
   const stagger = win ? 445 : all ? 510 : tx.type === 'raise' ? 178 : 100
   const end = intro + duration + stagger
   const land = intro + duration * 0.8
+  const dir = root.closest('[data-flip=true]') ? -1 : 1
   const swiped = all && Object.keys(tx.origins || {}).length > 1
   const releaseAt = [[], [], [], [], []]
   // Keep a shared timeline even when only one chip travels or a flight ends early.
@@ -396,7 +402,7 @@ function transfer(root, tx) {
       const origin = origins.length > 1 && tx.origins[color]
       const startPoint =
         (i === 0 ? release : null) ||
-        (origin && { ...origin, y: origin.y + lifted * origin.size * 0.0635 }) ||
+        (origin && { ...origin, y: origin.y + dir * lifted * origin.size * 0.0635 }) ||
         col?.point(col.from - lifted) ||
         seatOrigin
       const animation = fly(
@@ -623,8 +629,9 @@ export function useMotion(ref, event, game, transition) {
         continue
       }
       if (old === n) continue
-      const dx = positions[old].x - positions[n].x,
-        dy = positions[old].y - positions[n].y
+      const dir = el.closest('[data-flip=true]') ? -1 : 1
+      const dx = (positions[old].x - positions[n].x) * dir,
+        dy = (positions[old].y - positions[n].y) * dir
       // Slide nearby opponents. Bring the next player into focus separately.
       const adjacent =
         old !== 0 && n !== 0 && (old - n + slots.length) % slots.length === 1 && slots.length > 2

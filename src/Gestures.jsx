@@ -45,7 +45,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
   React.useLayoutEffect(() => {
     if (review) confirm.current?.showModal()
   }, [review])
-  const { holdTime, twoTap } = React.useContext(PlaySettings)
+  const { holdTime, twoTap, es } = React.useContext(PlaySettings)
   const ref = useRef()
   const pending = useRef()
   const hintTimer = useRef()
@@ -176,7 +176,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
           {amount && <span className="amount">{amount}</span>}
         </span>
         <span className="holdHint" aria-hidden="true">
-          Hold to confirm
+          {es ? 'Mantén para confirmar' : 'Hold to confirm'}
         </span>
       </button>
       {review && (
@@ -185,7 +185,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
             <h2>{label}</h2>
             <div className="duoButtons">
               <button className="secondary" onClick={() => confirm.current.close()}>
-                Cancel
+                {es ? 'Cancelar' : 'Cancel'}
               </button>
               <button
                 className="primary"
@@ -195,7 +195,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
                   onCommit()
                 }}
               >
-                Confirm
+                {es ? 'Confirmar' : 'Confirm'}
               </button>
             </div>
           </div>
@@ -233,19 +233,19 @@ function pickup(g) {
 function follow(g, dx, dy, progress) {
   if (!g.carried) return
   const near = Math.min(1, Math.hypot(dx, dy) / 60)
-  const aim = g.horizontal ? g.x + dx - 20 * near : g.x + dx
-  const height = g.y + dy - (g.horizontal ? 0 : (g.all ? 42 : 26) * near)
+  const aim = g.horizontal ? g.x + dx - 20 * near * g.dir : g.x + dx
+  const height = g.y + dy - (g.horizontal ? 0 : (g.all ? 42 : 26) * near * g.dir)
   const clamp = (n, bound, size) => Math.min(bound - size / 2, Math.max(size / 2, n))
   g.origins = {}
   for (const { img, source, i, size } of g.carried) {
     const spread = g.all ? (i - 2) * size * (0.73 - progress * 0.29) : 0
     const arc = g.all ? Math.abs(i - 2) * 7 - 10 : 0
-    const x = clamp(source.x + (aim + spread - source.x) * near, innerWidth, size)
+    const x = clamp(source.x + (aim + spread * g.dir - source.x) * near, innerWidth, size)
     const y = clamp(source.y + (height + arc - source.y) * near, innerHeight, size)
     const angle = g.all ? (i - 2) * 6 : Math.max(-26, Math.min(26, dx * 0.25)) + progress * 12
-    img.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle}deg)`
+    img.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle + (g.dir === -1 ? 180 : 0)}deg)`
     const heightOffset = g.all ? (0.21 - (+img.dataset.height - 1) * 0.0635) * size : 0
-    g.origins[i] = { x, y: y + heightOffset, size, angle }
+    g.origins[i] = { x, y: y + heightOffset * g.dir, size, angle }
   }
 }
 function putBack(g, released) {
@@ -323,6 +323,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     el.setPointerCapture(e.pointerId)
     app.dataset.pickup = 'true'
     const g = {
+      dir: app.dataset.flip === 'true' ? -1 : 1,
       rack: app.querySelector('.chips'),
       simple: reduced() || app.dataset.instant === 'true',
       tolerance: e.pointerType === 'touch' ? 12 : 9,
@@ -374,6 +375,10 @@ export function useRack({ preview, drop, add, allIn, busy }) {
         width: g.radiusX * 2 + 'px',
         height: g.radius * 2 + 'px',
       })
+      if (g.dir === -1) {
+        g.halo.style.left = innerWidth - g.target.x + 'px'
+        g.halo.style.top = innerHeight - g.target.y + 'px'
+      }
       g.app.append(g.halo)
       g.message = document.createElement('div')
       g.message.className = 'announcement dragMessage'
@@ -384,7 +389,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     }
     const { x, y } = g.target
     const distance = Math.hypot((e.clientX - x) / g.radiusX, (e.clientY - y) / g.radius)
-    const along = g.horizontal ? -dx : -dy
+    const along = (g.horizontal ? -dx : -dy) * g.dir
     const across = Math.abs(g.horizontal ? dy : dx)
     const threshold = Math.min(138, Math.max(76, (g.horizontal ? innerWidth : innerHeight) * 0.135))
     // A short, deliberate straight push works from any denomination. Diagonal

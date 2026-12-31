@@ -2,7 +2,17 @@
 
 [Open All In](https://vishnuu-kr.github.io/All-in/)
 
-An offline chip tracker for no-limit Texas Hold’em. Pass a single device between players while dealing physical cards.
+An offline, installable chip tracker for home poker. Pass a single device between players while dealing physical cards.
+
+## Game modes and table tools
+
+Open **New game → Game rules** for pot-limit Omaha, short deck, fixed-limit Hold’em or a manual chip counter. Quick play starts no-limit Hold’em. The same panel lets you draw seats, choose antes, enable a straddle where allowed, limit top-ups or schedule blind levels and breaks. Save a lineup to reuse its rules. Read the [house rules](RULES.md) before dealing a variant.
+
+- Open **Table menu → Table tools** for a dealer checklist, optional 15, 30 or 60 second shot clock, session summary and denomination suggestions. A shot clock is a reminder. It cannot fold a hand. Tap it to restart. Opening a menu resets it.
+- **Two sides** turns the phone display for the second half of the seats after the chips settle. Flip the view manually to swap ends. **Public board** is a read-only view on this same device. It shows anonymous seat numbers, stacks, contributions and table status. Close it before betting. Anyone with the phone can close it.
+- At an early showdown use **Choose winners → Run twice or muck** before entering cards. Select winners for each board manually or enter cards once. In card entry, the remaining cards on board two come after the private cards. The app keeps any common flop and turn.
+- **Settings** includes left-handed actions, larger amounts, grouped number formats and optional Spanish betting controls. Menus and the guide are in English. Enter whole chips with plain digits.
+- **Games & backups** counts archived sessions by mode on this device. A restored copy can add a second archive. No usage data leaves the device.
 
 ## Play immediately
 
@@ -54,6 +64,8 @@ The PWA in dist works offline after its first successful load on localhost or HT
 ## Development
 
 Use Node.js 22.21 or newer. Run `npm ci`, then `npm run build` to create the PWA and the standalone HTML. Run `npm start` to preview the static production build at [localhost:4173](http://localhost:4173). Use `npm run dev` for local development.
+
+Run `node tests/club.mjs` and `node tests/runouts.mjs` against the local preview to exercise variants, a flipped drag, private card entry, recovery and two-board payouts. Add `--webkit` to either command for WebKit.
 
 Run `npm test` for the rules. Set LONG_RUN=1 for 10,000 seeded hands. Run `node tests/session.mjs` and `node tests/session.mjs --webkit` to check the session, recovery and host tools. With the production preview running, Google Chrome and Playwright WebKit available, run `node tests/browser.mjs` to test offline play, chip actions, sound, undo, seating, showdown and rebuys. Install the WebKit test runtime with `npx playwright install webkit` if needed.
 

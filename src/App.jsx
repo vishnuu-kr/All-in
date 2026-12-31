@@ -34,7 +34,10 @@ import { Lobby, usePrefs, usePage, useAwake } from './Lobby'
 import './room.css'
 import { Vault, Host, Practice, Corrections, LevelTime, ClockPanel } from './Session'
 import { useOffline } from './offline'
+import { Counter, HostTools, PublicBoard, IntervalPanel, RulesForm, ShowdownTools, Shot } from './Club'
+import { setLocale, modes, potName as potTitle } from './game'
 import './finish.css'
+import './club.css'
 
 const validField = (v) => wholeChips(v) && validAmount(+v)
 function NumberField({ value, onChange, ...attrs }) {
@@ -51,6 +54,16 @@ function NumberField({ value, onChange, ...attrs }) {
   )
 }
 function Setup({ t, prefs, change }) {
+  const [config, setConfig] = useState({})
+  function draw() {
+    const list = [...players]
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    setPlayers(list)
+    setDealer(0)
+  }
   const [templates, update] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('allInLineups')) || []
@@ -77,6 +90,7 @@ function Setup({ t, prefs, change }) {
     setDealer(list.indexOf(person))
   }
   function apply(item) {
+    setConfig(item.config || {})
     setStack(item.stack)
     setBlinds({ small: item.small, big: item.big })
     setCustomChips(item.chips)
@@ -162,6 +176,9 @@ function Setup({ t, prefs, change }) {
     e.preventDefault()
     if (problem) return
     t.start({
+      rules: config,
+      minutes: config.minutes,
+      hands: config.hands,
       startingStack: +stack,
       small: +small,
       big: +big,
@@ -212,6 +229,7 @@ function Setup({ t, prefs, change }) {
               store([
                 ...templates.filter((a) => a.title !== title.trim()),
                 {
+                  config,
                   title: title.trim(),
                   stack,
                   small,
@@ -234,6 +252,15 @@ function Setup({ t, prefs, change }) {
         </div>
         <small role="status">{notice}</small>
       </details>
+      <RulesForm
+        config={config}
+        set={(v) => {
+          if (v.mode === 'counter') setBlinds(null)
+          setConfig(v)
+        }}
+        big={Number(big) || 0}
+        draw={draw}
+      />
       <div className="stakeHead">
         <label htmlFor="startingStack" className="roomLabel">
           Starting stack
@@ -242,6 +269,7 @@ function Setup({ t, prefs, change }) {
           <button
             type="button"
             onClick={() => {
+              setConfig(t.game.rules || {})
               setBlinds({ small: t.game.small, big: t.game.big })
               setCustomChips(t.game.chips)
               updateStack(t.game.startingStack || 10000)
@@ -256,7 +284,11 @@ function Setup({ t, prefs, change }) {
         <Coins size={22} />
         <NumberField id="startingStack" value={stack} onChange={updateStack} />
         <span>
-          {automaticChips && validField(stack) ? fmt(Math.round((+stack / +big) * 10) / 10) + ' BB' : '—'}
+          {config.mode === 'counter'
+            ? 'chips'
+            : automaticChips && validField(stack)
+              ? fmt(Math.round((+stack / +big) * 10) / 10) + ' BB'
+              : '—'}
         </span>
       </div>
       <div className="blindPresets" role="group" aria-label="Stack presets">
@@ -275,29 +307,31 @@ function Setup({ t, prefs, change }) {
         ))}
       </div>
       <div className="stakeHead">
-        <div className="roomLabel">Blinds &amp; chips</div>
+        <div className="roomLabel">{config.mode === 'counter' ? 'Chip shortcuts' : 'Blinds & chips'}</div>
         {blinds || customChips ? (
           <button type="button" onClick={auto}>
             Custom · Reset
           </button>
         ) : (
-          <small>Auto · {prefs.depth} BB target</small>
+          <small>{config.mode === 'counter' ? 'Auto' : 'Auto · ' + prefs.depth + ' BB target'}</small>
         )}
       </div>
-      <div className="fields">
-        <label>
-          Small blind
-          <NumberField value={small} onChange={(small) => setBlinds({ small, big })} />
-        </label>
-        <label>
-          Big blind
-          <NumberField
-            value={big}
-            aria-invalid={!validField(big) || +big <= +small}
-            onChange={(big) => setBlinds({ small, big })}
-          />
-        </label>
-      </div>
+      {config.mode !== 'counter' && (
+        <div className="fields">
+          <label>
+            Small blind
+            <NumberField value={small} onChange={(small) => setBlinds({ small, big })} />
+          </label>
+          <label>
+            Big blind
+            <NumberField
+              value={big}
+              aria-invalid={!validField(big) || +big <= +small}
+              onChange={(big) => setBlinds({ small, big })}
+            />
+          </label>
+        </div>
+      )}
       <details
         className="chipEditor"
         onToggle={(e) => {
@@ -333,7 +367,7 @@ function Setup({ t, prefs, change }) {
             : ''}
         </small>
       </details>
-      {!problem && +stack <= +big && (
+      {config.mode !== 'counter' && !problem && +stack <= +big && (
         <div className="setupError">The starting stack is at most one big blind.</div>
       )}
       <button
@@ -367,7 +401,11 @@ function Setup({ t, prefs, change }) {
           </button>
         </div>
       </div>
-      <p>Seat clockwise. Tap D to choose the dealer. Each stack can be edited separately.</p>
+      <p>
+        {config.mode === 'counter'
+          ? 'Pick D for odd-chip order. Edit each stack separately.'
+          : 'Seat clockwise. Tap D to choose the dealer. Each stack can be edited separately.'}
+      </p>
       {validField(stack) && players.some((p) => p.custom) && (
         <button
           type="button"
@@ -522,7 +560,8 @@ function Players({ t }) {
               <small>{position(g, i)}</small>
               <br />
               <small>
-                {status(p, i)}
+                {p.mucked && g.phase === 'showdown' ? 'Mucked' : status(p, i)}
+                {!!g.rules?.rebuys && ' · Top-ups ' + (p.rebuys || 0) + '/' + g.rules.rebuys}
                 {p.paid > 0 && (
                   <span className="paidDetail">
                     {p.bet > 0 && p.paid !== p.bet && fmt(p.bet) + ' this round · '}
@@ -532,18 +571,21 @@ function Players({ t }) {
               </small>
             </div>
             <b className="push">{fmt(p.stack)}</b>
-            {g.phase === 'done' && !p.left && !g.scheduled?.length && (
-              <button
-                aria-label={'Rebuy for ' + p.name}
-                onClick={() => {
-                  setAmount(p.startingStack || g.startingStack || p.buyIn || 10000)
-                  setId(id === i ? -1 : i)
-                }}
-                className="icon"
-              >
-                <Plus />
-              </button>
-            )}
+            {g.phase === 'done' &&
+              !p.left &&
+              (!g.rules?.rebuys || (p.rebuys || 0) < g.rules.rebuys) &&
+              !g.scheduled?.length && (
+                <button
+                  aria-label={'Rebuy for ' + p.name}
+                  onClick={() => {
+                    setAmount(p.startingStack || g.startingStack || p.buyIn || 10000)
+                    setId(id === i ? -1 : i)
+                  }}
+                  className="icon"
+                >
+                  <Plus />
+                </button>
+              )}
           </div>
           {id === i && (
             <div className="fields rebuyFields">
@@ -586,7 +628,7 @@ function Results({ t, hide, enterCards }) {
     return !!forced.length
   })
   const missing = selected.findIndex((ids) => !ids.length)
-  const potName = (j) => (j ? 'Side pot ' + j : 'Main pot')
+  const potName = (j) => potTitle(g.pots[j], j)
   const refund = g.refund && (
     <p className="refund">
       {fmt(g.refund.amount)} uncalled chips returned to {g.players[g.refund.i].name}.
@@ -642,6 +684,7 @@ function Results({ t, hide, enterCards }) {
           Enter cards
         </button>
       </div>
+      {!automatic && <ShowdownTools t={t} />}
       {automatic ? (
         <CardPicker t={t} hide={hide} />
       ) : (
@@ -761,6 +804,8 @@ function Dialog({ title, hide, children }) {
 function App() {
   const [page, go] = usePage()
   const [prefs, change] = usePrefs()
+  setLocale(prefs.locale)
+  const [manual, turn] = useState(false)
   const [prompt, setPrompt] = useState(null)
   useEffect(() => {
     const ready = (e) => {
@@ -817,7 +862,16 @@ function App() {
     if (page) page.scrollTop = 0
   }, [page])
   const g = t.game
+  useEffect(() => turn(false), [t.session])
+  const counter = g.phase === 'counter'
+  const mode = g.rules?.mode || 'holdem'
+  const face = t.transition?.before || g
+  const reversed = !!prefs.fixed && face.turn >= Math.ceil(face.players.length / 2)
+  const flipped = page === 'table' && t.saved && !counter && manual !== reversed
   const titles = {
+    host: 'Table tools',
+    public: 'Public board',
+    interval: 'Break',
     clock: 'Blind clock',
     vault: 'Games & backups',
     fix: 'Correct a hand',
@@ -863,6 +917,9 @@ function App() {
   return (
     <ShowAvatars.Provider value={prefs.avatars}>
       <div
+        data-flip={flipped}
+        data-large={!!prefs.large}
+        data-left={!!prefs.left}
         data-avatars={prefs.avatars}
         data-handoff={!!prefs.handoff && g.phase === 'betting'}
         data-quiet={!!prefs.quiet}
@@ -877,7 +934,7 @@ function App() {
         aria-busy={!!t.transition}
         onKeyDownCapture={(e) => {
           if (e.key === 'Escape' && !panel && !t.transition && e.target.tagName !== 'INPUT')
-            document.querySelector('[aria-label="Clear bet"]')?.click()
+            document.querySelector('.controls.editing button.undo')?.click()
         }}
         style={{ '--hold': prefs.holdTime + 'ms' }}
         onPointerDownCapture={prime}
@@ -923,24 +980,47 @@ function App() {
                   '--blind-digits': fmt(g.small).length + fmt(g.big).length + 3,
                 }}
               >
-                <span>
-                  Hand <b>#{g.hand}</b>
-                </span>
+                {!!prefs.shot && !panel && !t.transition && g.phase === 'betting' ? (
+                  <Shot
+                    mode={mode}
+                    key={[g.hand, g.turn, g.street, g.log.length].join('-')}
+                    seconds={prefs.shot}
+                  />
+                ) : (
+                  <span>
+                    {{ omaha: 'PLO', limit: 'Limit', short: '6+', counter: 'Pot' }[mode] || 'Hand'}{' '}
+                    <b>#{g.hand}</b>
+                  </span>
+                )}
                 <i />
-                <span title="Blinds">
-                  <Coins size={17} />
-                  <b>
-                    {fmt(g.small)} / {fmt(g.big)}
-                  </b>
-                </span>
+                {counter ? (
+                  <span>Chip counter</span>
+                ) : (
+                  <span title="Blinds">
+                    <Coins size={17} />
+                    <b>
+                      {fmt(g.small)} / {fmt(g.big)}
+                    </b>
+                  </span>
+                )}
                 <i />
                 <span className="street">
                   <i className="live" />
-                  {g.phase === 'betting' ? streets[g.street] : g.phase === 'done' ? 'Complete' : 'Showdown'}
+                  {counter
+                    ? 'Open'
+                    : g.phase === 'betting'
+                      ? streets[g.street]
+                      : g.phase === 'done'
+                        ? 'Complete'
+                        : 'Showdown'}
                 </span>
               </div>
               <nav>
-                {g.clock ? (
+                {counter ? (
+                  <button className="icon" aria-label="Table tools" onClick={() => open('host')}>
+                    <Settings2 size={19} />
+                  </button>
+                ) : g.clock ? (
                   <button className="levelTimer" aria-label="Blind clock" onClick={() => open('clock')}>
                     <LevelTime clock={g.clock} />
                   </button>
@@ -951,9 +1031,9 @@ function App() {
                 )}
                 <button
                   className="navIcon"
-                  aria-label="Players"
-                  title="Players"
-                  onClick={() => open('players')}
+                  aria-label={counter ? 'Public board' : 'Players'}
+                  title={counter ? 'Public board' : 'Players'}
+                  onClick={() => open(counter ? 'public' : 'players')}
                 >
                   <Users />
                   <span>
@@ -977,12 +1057,27 @@ function App() {
               </nav>
             </header>
             <PlaySettings.Provider value={prefs}>
-              <GameTable t={t} open={open} />
+              {counter ? <Counter key={t.session} t={t} /> : <GameTable t={t} open={open} />}
             </PlaySettings.Provider>
           </>
         )}
         {panel ? (
           <Dialog key={panel} title={titles[panel]} hide={hide}>
+            {panel === 'host' && (
+              <HostTools
+                t={t}
+                prefs={prefs}
+                change={change}
+                open={open}
+                flip={() => {
+                  turn(!manual)
+                  hide()
+                  sound('flip')
+                }}
+              />
+            )}
+            {panel === 'public' && <PublicBoard g={g} />}
+            {panel === 'interval' && <IntervalPanel t={t} hide={hide} />}
             {panel === 'clock' && <ClockPanel t={t} />}
             {panel === 'vault' && <Vault t={t} />}
             {panel === 'fix' && <Corrections t={t} hide={hide} />}
@@ -998,6 +1093,8 @@ function App() {
                   onClick={() =>
                     t.start({
                       ...g,
+                      hands: g.clock?.hands,
+                      minutes: g.clock?.minutes,
                       dealer: (g.dealer + 1) % g.players.length,
                       players: g.players.map((p) => ({ ...p, stack: p.startingStack })),
                     })
@@ -1027,9 +1124,14 @@ function App() {
                   <span>Show avatars</span>
                   <i />
                 </button>
-                {menu(History, 'Correct a hand', 'fix')}
-                {menu(Coins, 'Blind clock', 'clock')}
-                {menu(Layers, 'Players & stacks', 'players')}
+                {menu(Settings2, 'Table tools', 'host')}
+                {!counter && (
+                  <>
+                    {menu(History, 'Correct a hand', 'fix')}
+                    {menu(Coins, 'Blind clock', 'clock')}
+                    {menu(Layers, 'Players & stacks', 'players')}
+                  </>
+                )}
                 {menu(History, 'Hand history', 'history')}
                 <button className="row pick" onClick={() => visit('standings')}>
                   <ChartNoAxesColumn size={19} />
@@ -1047,14 +1149,16 @@ function App() {
                 {menu(Layers, 'Games & backups', 'vault')}
                 {menu(History, 'Rematch', 'rematch')}
                 {menu(Plus, 'New game', 'setup')}
-                <p>Pass & play · No-limit Texas Hold’em</p>
+                <p>
+                  {prefs.fixed ? 'Two sides' : 'Pass & play'} · {modes[mode]}
+                </p>
               </>
             )}
-            {panel === 'ranks' && <Ranks />}
+            {panel === 'ranks' && <Ranks mode={mode} />}
             {panel === 'setup' && <Setup t={t} prefs={prefs} change={change} />}
             {panel === 'players' && <Players t={t} />}
             {(panel === 'cards' || panel === 'result') && g.phase !== 'betting' && (
-              <Results t={t} hide={hide} enterCards={panel === 'cards'} />
+              <Results key={JSON.stringify(g.pots)} t={t} hide={hide} enterCards={panel === 'cards'} />
             )}
             {panel === 'history' && (
               <div className="detailBox">
@@ -1079,7 +1183,7 @@ function App() {
                 .map((entry, i) => (
                   <div className="row log" key={i}>
                     <small>
-                      #{entry.hand} · {streets[entry.street]}
+                      #{entry.hand} · {counter ? 'Chip counter' : streets[entry.street]}
                     </small>
                     {entry.text}
                   </div>
@@ -1089,7 +1193,7 @@ function App() {
                 <button className="secondary wide" onClick={() => open('practice')}>
                   Try a practice hand
                 </button>
-                <Guide />
+                <Guide mode={mode} />
               </>
             )}
             {message}

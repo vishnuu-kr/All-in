@@ -1,0 +1,565 @@
+/* New rules are tucked into one disclosure so the standard deal stays short. */
+#root .clubFold,
+.clubHero,
+.clubPanel {
+  margin: 12px 0;
+  border: 1px solid #ffffff17;
+  border-radius: 20px;
+  padding: 0 15px;
+  background: linear-gradient(120deg, #21242e, #111217 80%);
+  box-shadow:
+    inset 0 1px #ffffff08,
+    0 8px 28px #0002;
+}
+#root .clubFold[open] {
+  padding-bottom: 12px;
+}
+.clubFold summary,
+.clubSelect,
+#root .clubLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  font-weight: 650;
+  font-size: 15px;
+  color: #fffaf3;
+  cursor: pointer;
+  list-style: none;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.clubFold summary::-webkit-details-marker {
+  display: none;
+}
+.clubFold summary strong {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--gold);
+}
+.clubFold summary:after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid #d9d3c7;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: -4px 3px 0 auto;
+  flex: none;
+}
+.ruleForm summary:after {
+  margin-left: 2px;
+}
+.clubFold[open] summary:after {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+#root .clubSelect,
+#root .clubLine {
+  border-top: 1px solid #fff1;
+  justify-content: space-between;
+  padding: 6px 1px;
+}
+#root .clubSelect select {
+  color: #ffdfa0;
+  font: inherit;
+  font-size: 16px;
+  max-width: 57%;
+  min-height: 44px;
+  background: #18191f;
+  border-radius: 11px;
+  border: 1px solid #fff1;
+  padding: 6px 10px;
+}
+#root .clubLine svg:first-child {
+  color: var(--gold);
+}
+#root .clubLine svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+#root .clubLine:has(svg:first-child) {
+  justify-content: start;
+}
+.clubModes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.clubModes button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 6px;
+  padding: 12px;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  border-radius: 15px;
+  background: linear-gradient(140deg, #333643, #22232c);
+  border: 1px solid #ffffff0f;
+  text-align: left;
+}
+.clubModes button span {
+  font-size: 23px;
+  line-height: 1;
+  color: #c9cdd6;
+}
+.clubModes button:last-child {
+  grid-column: 1/-1;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.clubModes button[aria-pressed='true'],
+#root .clubLine[aria-pressed='true'] {
+  background: linear-gradient(116deg, #52361c, #231b14);
+  border-color: #e9b76a8c;
+  color: #ffe1a8;
+}
+.clubModes button[aria-pressed='true'] span {
+  color: #ffda90;
+}
+#root .clubFold p,
+.clubHero p {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #ccced7;
+  margin: 10px 0;
+}
+.clubHero,
+.clubPanel,
+.clubBoard {
+  background:
+    radial-gradient(ellipse at 80% -30%, #86511d62, transparent 65%),
+    radial-gradient(ellipse at 10% 0%, #21305285, transparent 67%), #111115;
+  padding: 20px;
+  border-radius: 20px;
+}
+.clubHero h3,
+.clubPanel h2 {
+  margin: 6px 0;
+  font-size: 26px;
+  letter-spacing: -0.04em;
+}
+.clubHero small,
+.clubBoard p {
+  color: #ffdfa1;
+  font-variant-numeric: tabular-nums;
+}
+.clubPanel,
+.clubBoard,
+.counterPage .clubHero {
+  text-align: center;
+}
+.clubPanel h2 {
+  font-size: 42px;
+}
+.clubMeter {
+  width: 100%;
+  background: #55402a;
+  margin-block: 4px;
+  border-radius: 8px;
+  padding: 8px;
+  font-weight: 650;
+}
+.clubMeter.side {
+  width: 93%;
+  background: #273451;
+}
+#root dialog:has(.clubBoard) {
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #030406;
+}
+#root dialog:has(.clubBoard)::backdrop {
+  background: #030406;
+}
+#root dialog:has(.clubBoard) .sheet {
+  height: 100dvh;
+  max-height: none;
+  width: 100%;
+  max-width: none;
+  background: #030406;
+  border: 0;
+  border-radius: 0;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(26px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.clubBoard {
+  min-height: 80dvh;
+  padding: 5vh 3vw;
+}
+.clubBoard > strong,
+.counterPage .clubHero strong {
+  display: block;
+  font-size: clamp(38px, 10vmin, 100px);
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.publicGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(40%, 180px), 1fr));
+  gap: 10px;
+  margin-top: 4vh;
+}
+.publicGrid > div {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  border-radius: 18px;
+  padding: 16px 6px;
+  background: #ffffff08;
+  border: 1px solid #ffffff12;
+}
+.publicGrid b {
+  font-size: clamp(20px, 4vmin, 52px);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.publicGrid span,
+.publicGrid small {
+  color: #d5d6df;
+  font-size: clamp(13px, 2vmin, 22px);
+}
+.publicGrid [data-current='true'] {
+  border-color: #ffce7f;
+  background: #50321c80;
+}
+.publicGrid [data-current='true'] small {
+  color: #ffda94;
+}
+#root .app[data-phase='counter'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#root .app[data-phase='counter'] header {
+  width: min(100%, 600px);
+  flex-shrink: 0;
+}
+.counterPage {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: min(92%, 540px);
+  padding: 4px 2px 20px;
+  scrollbar-width: thin;
+}
+.counterList {
+  display: grid;
+  gap: 5px;
+  max-height: clamp(146px, 30dvh, 350px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: y proximity;
+}
+.counterPayee {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  color: var(--gold);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.counterPayee span {
+  font-size: 13px;
+  color: var(--cool);
+}
+.counterList button {
+  scroll-snap-align: start;
+}
+#root .clubFold .clubLine[aria-pressed='true'] {
+  border-radius: 12px;
+  padding-inline: 9px;
+}
+#root .clubFold .clubLine[aria-pressed='false'] svg {
+  opacity: 0.25;
+}
+#root .counterList .clubLine {
+  border-radius: 14px;
+  padding-inline: 13px;
+  min-height: 46px;
+  background-color: #16171c;
+  border: 1px solid #ffffff0d;
+}
+.counterList .clubLine small {
+  margin-left: auto;
+  color: #cfced3;
+}
+.counterList .clubLine span {
+  max-width: 46%;
+}
+.counterPad {
+  padding-top: 16px;
+}
+.counterRack {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding-block: 9px;
+}
+.counterRack button {
+  width: 18%;
+  aspect-ratio: 1;
+  position: relative;
+}
+.counterRack .token {
+  width: 100%;
+  display: block;
+}
+#root .counterPad .duoButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 7px 0;
+}
+.counterPad input,
+.counterPad button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#root .counterPad .duoButtons button.primary {
+  background: linear-gradient(145deg, #ffedc4, #ecb567);
+  color: #2d1d08;
+}
+#root .counterPage .clubHero {
+  padding: 12px;
+}
+#root .app[data-flip='true'] {
+  rotate: 180deg;
+  padding-top: max(9px, env(safe-area-inset-bottom));
+  padding-bottom: max(28px, calc(env(safe-area-inset-top) + 8px));
+}
+#root .app[data-flip='true'] dialog {
+  rotate: 180deg;
+}
+#root .app[data-left='true'] .controls:not(.end) .actions .primary {
+  order: -2;
+}
+#root .app[data-left='true'] .controls .actions .fold {
+  order: 2;
+}
+#root .app[data-large='true'] .front .balance,
+#root .app[data-large='true'] .decision strong,
+#root .app[data-large='true'] #pot strong {
+  zoom: 1.12;
+}
+#root .app .shot {
+  font-size: 13px;
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 48px;
+  height: 40px;
+  justify-content: center;
+  font-weight: 750;
+  pointer-events: auto;
+}
+#root .app .shot[data-low='true'] {
+  color: #ff947f;
+}
+#root .app .swipe.capHint {
+  color: #f1d8aa;
+  font-size: 13px;
+  touch-action: auto;
+}
+#root .holeRow:has(button:nth-of-type(4)) {
+  gap: 4px;
+  --card-size: min(9vw, 5.5dvh, 36px);
+}
+#root .app .backs:has(i:nth-child(4)) i:nth-child(n + 3) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root [data-instant='false'] .clubFold[open] > *:not(summary),
+  #root [data-instant='false'] .publicGrid > div,
+  #root [data-instant='false'] .clubHero strong {
+    animation: clubReveal 0.25s cubic-bezier(0.2, 0.8, 0.28, 1) both;
+  }
+  #root .app[data-instant='false']:not([data-motion], [data-drag]) .front .decision strong {
+    animation: priceLight 0.45s ease-out;
+  }
+  #root .app[data-instant='false'] .tray .chips button:active .token {
+    filter: brightness(1.15);
+  }
+  #root [data-instant='false'] .clubModes button,
+  #root [data-instant='false'] .clubLine {
+    transition: scale 0.15s;
+  }
+  .clubModes button:active,
+  .clubLine:active {
+    scale: 0.97;
+  }
+}
+@keyframes clubReveal {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes priceLight {
+  from {
+    color: #ffd795;
+    text-shadow: 0 0 18px #ffb34970;
+  }
+  to {
+    text-shadow: 0 0 0 transparent;
+  }
+}
+#root .app .front .seat-copy b {
+  letter-spacing: -0.04em;
+}
+#root .app .front .decision::before {
+  background: linear-gradient(transparent, #ffdb926b, transparent);
+}
+#root .app .front .profile .balance {
+  color: #ffdc99;
+}
+#root .app .chips .token b {
+  text-shadow: 0 1px 2px #15090065;
+}
+#root .app .chips .token.c4 b {
+  text-shadow: 0 1px 0 #ffe1a47d;
+}
+#root .app .potLabel strong {
+  text-shadow: 0 2px 15px #fdc07322;
+}
+#root .app .actions .hold {
+  isolation: isolate;
+}
+#root .app .actions .hold::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 3px;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 #fff2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root .app[data-instant='false'] .actions .hold[data-holding]::after {
+    background: linear-gradient(110deg, transparent 38%, #fff5 50%, transparent 62%) 0% 0 / 300% 100%;
+    animation: chipSweep var(--hold) ease-out both;
+  }
+  #root .app[data-instant='false'] .arena .front .decision::before {
+    animation: clubReveal 0.35s ease-out both;
+  }
+  #root .app[data-instant='false'] .controls .tray .chips button[data-selected] .times {
+    animation: countUp 0.22s ease-out both;
+  }
+  #root .app[data-instant='false'] .potLabel {
+    transition: text-shadow 0.24s ease-out;
+  }
+  #root .app[data-instant='false'][data-motion='raise'] .potLabel,
+  #root .app[data-instant='false'][data-motion='all'] .potLabel {
+    animation: potSpark 0.36s 0.35s ease-out;
+  }
+}
+@keyframes potSpark {
+  40% {
+    filter: brightness(1.3);
+    scale: 1.04;
+  }
+}
+@keyframes chipSweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@keyframes countUp {
+  from {
+    scale: 0.76;
+  }
+  66% {
+    scale: 1.1;
+  }
+  to {
+    scale: 1;
+  }
+}
+#root .sheet .holeRow.secondBoard {
+  gap: 3px;
+  padding-inline: 0;
+}
+#root .sheet .holeRow.secondBoard strong {
+  text-align: center;
+  color: var(--gold);
+}
+#root .sheet .holeRow:has(button:nth-of-type(4)) strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 20px;
+}
+#root .counterPage .clubHero small {
+  overflow-wrap: anywhere;
+}
+#root .app[data-phase='counter'] .info span {
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  #root .choiceSetting .blindPresets[aria-label='Number format'] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #root .app .shot {
+    font-size: 12px;
+  }
+  #root .clubFold.ruleForm {
+    padding-inline: 11px;
+  }
+  #root .clubFold.ruleForm summary {
+    gap: 6px;
+    font-size: 14px;
+  }
+  #root .clubFold.ruleForm summary strong {
+    font-size: 12px;
+  }
+}
+@media (min-width: 700px) {
+  .publicGrid:has(> :nth-child(5)):not(:has(> :nth-child(7))) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .publicGrid > div {
+    min-height: min(18dvh, 180px);
+  }
+  .clubBoard {
+    display: grid;
+    align-content: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #root dialog:has(.clubBoard) .sheet {
+    padding-top: env(safe-area-inset-top);
+  }
+  .clubBoard {
+    padding: 8px 14px;
+    min-height: 0;
+  }
+  .clubBoard .roomLabel {
+    margin: 2px auto;
+  }
+  .clubBoard p {
+    margin-block: 2px;
+  }
+  .clubBoard > strong {
+    font-size: 32px;
+  }
+  .publicGrid {
+    margin-top: 6px;
+    gap: 5px;
+  }
+  .publicGrid > div {
+    padding: 6px;
+    gap: 1px;
+  }
+}

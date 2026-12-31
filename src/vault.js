@@ -1,5 +1,14 @@
-import { sum, validateSettings, potShares, potsFor, move, levels } from './game.js'
-import { contenders, resolveCards } from './hands.js'
+import {
+  sum,
+  validateSettings,
+  potShares,
+  handLevels,
+  validateRules,
+  showdownPots,
+  move,
+  levels,
+} from './game.js'
+import { contenders, resolveGameCards, sharedCount, cardCount } from './hands.js'
 
 const amount = (n) => Number.isSafeInteger(n) && n >= 0
 const check = (ok) => {
@@ -8,6 +17,9 @@ const check = (ok) => {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 export function validateGame(g) {
   validateSettings(g)
+  validateRules(g.rules)
+  if (g.twice) check(g.street < 3)
+  if (g.breakUntil != null) check(amount(g.breakUntil))
   const ps = g.players
   check(Array.isArray(ps) && ps.length >= 2)
   const seat = (i) => amount(i) && i < ps.length
@@ -44,7 +56,9 @@ export function validateGame(g) {
     check(p.id == null || p.id === i)
     check(
       [p.stack, p.paid, p.bet, p.buyIn, p.withdrawn ?? 0].every(amount) &&
-        p.paid >= p.bet &&
+        amount(p.dead ?? 0) &&
+        amount(p.rebuys ?? 0) &&
+        p.paid >= p.bet + (p.dead || 0) &&
         typeof p.fold === 'boolean' &&
         (!p.left || p.stack === 0),
     )
@@ -65,12 +79,15 @@ export function validateGame(g) {
       amount(g.increment) &&
       g.increment > 0,
   )
+  if (g.lastResult != null) check(typeof g.lastResult === 'string')
+  if (g.checked) check(Array.isArray(g.checked) && g.checked.every((n) => amount(n) && n < 6))
   if (g.marked) check(Array.isArray(g.marked) && g.marked.every(amount))
   if (g.clock)
     check(
-      levels.includes(g.clock.minutes) &&
+      (g.clock.hands
+        ? handLevels.includes(g.clock.hands) && amount(g.clock.left) && g.clock.left <= g.clock.hands
+        : levels.includes(g.clock.minutes) && amount(g.clock.deadline)) &&
         amount(g.clock.level) &&
-        amount(g.clock.deadline) &&
         amount(g.clock.paused ?? 0),
     )
   if (g.scheduled != null) {
@@ -84,6 +101,10 @@ export function validateGame(g) {
   }
   if (g.pile) check(Array.isArray(g.pile) && g.pile.length <= 55 && g.pile.every((i) => amount(i) && i < 5))
   if (g.refund) check(seat(g.refund.i) && amount(g.refund.amount))
+  if (g.rules?.mode === 'counter') {
+    check(g.phase === 'counter' && g.turn === -1 && !g.pots.length && !g.wins.length)
+    return g
+  }
   if (g.phase === 'betting') {
     check(
       seat(g.turn) &&
@@ -128,13 +149,19 @@ export function validateGame(g) {
       }
     }
     if (g.phase === 'showdown') {
-      check(!g.wins.length && !g.showdown && same(g.pots, potsFor(ps)))
+      check(!g.wins.length && !g.showdown && same(g.pots, showdownPots(g)))
       if (g.draftCards) {
         const cards = g.draftCards
         check(
           Array.isArray(cards) &&
-            cards.length === 5 + contenders(g.pots).length * 2 &&
-            cards.every((c) => c === null || (typeof c === 'string' && /^[2-9TJQKA][shdc]$/.test(c))) &&
+            cards.length === cardCount(g) &&
+            cards.every(
+              (c) =>
+                c === null ||
+                (typeof c === 'string' &&
+                  (g.rules?.mode !== 'short' || !/[2345]/.test(c)) &&
+                  /^[2-9TJQKA][shdc]$/.test(c)),
+            ) &&
             new Set(cards.filter(Boolean)).size === cards.filter(Boolean).length,
         )
       }
@@ -150,7 +177,13 @@ export function validateGame(g) {
       )
       if (g.showdown) {
         const cards = [...g.showdown.board, ...contenders(g.pots).flatMap((i) => g.showdown.hands[i].hole)]
-        check(same(g.showdown, resolveCards(g.pots, cards)))
+        if (g.twice) cards.push(...g.showdown.second.board.slice(sharedCount(g)))
+        check(
+          same(g.showdown, resolveGameCards(g, cards)) &&
+            g.pots.every((p, i) =>
+              same([...p.shares.map((s) => s.i)].sort(), [...g.showdown.winners[i]].sort()),
+            ),
+        )
       }
     }
   }

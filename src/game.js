@@ -1,6 +1,37 @@
-import { resolveCards } from './hands.js'
+import { resolveGameCards } from './hands.js'
 export const streets = ['Pre-flop', 'Flop', 'Turn', 'River']
-export const format = (n) => n.toLocaleString('en-US')
+const formats = new Map(['en-US', 'en-IN', 'de-DE', 'fr-FR'].map((key) => [key, new Intl.NumberFormat(key)]))
+let numbers = formats.get('en-US')
+export function setLocale(locale) {
+  numbers = formats.get(locale) || formats.get('en-US')
+}
+export const format = (n) => (typeof n === 'number' ? numbers.format(n) : String(n))
+export const modes = {
+  holdem: 'No-limit Hold’em',
+  omaha: 'Pot-limit Omaha',
+  short: 'Short deck',
+  limit: 'Fixed limit',
+  counter: 'Chip counter',
+}
+export function validateRules(r = {}) {
+  requireThat(
+    Object.hasOwn(modes, r.mode ?? 'holdem') &&
+      ['none', 'each', 'bb'].includes(r.ante ?? 'none') &&
+      [0, 1, 2, 3, 5].includes(r.breakEvery ?? 0) &&
+      [0, 1, 2, 3].includes(r.rebuys ?? 0) &&
+      (!r.straddle || ['short', 'holdem'].includes(r.mode ?? 'holdem')),
+    'Check the table rules.',
+  )
+}
+export const anteSize = (g) =>
+  g.rules?.ante === 'each' ? Math.max(1, Math.floor(g.big / 10)) : g.rules?.ante === 'bb' ? g.big : 0
+export const handLevels = [3, 5, 10, 20]
+export const breakDue = (g) =>
+  validAmount(g.big * 2) &&
+  !g.voided &&
+  levelDue(g.clock) &&
+  g.rules?.breakEvery > 0 &&
+  g.clock.level % g.rules.breakEvery === 0
 export const sum = (players, key) => players.reduce((n, p) => n + p[key], 0)
 const active = (p) => !p.fold && p.stack > 0
 export const funded = (p) => p.stack > 0 && !p.away && !p.left
@@ -19,6 +50,7 @@ function log(g, text) {
   g.log.push({
     hand: g.hand,
     street: g.street,
+    ...(g.phase === 'counter' ? { counter: true } : {}),
     text,
     at: Date.now(),
     balances: g.players.map((p) => p.stack),
@@ -40,7 +72,18 @@ export function validateSettings({ small, big, chips }) {
     'Enter five different positive chip values.',
   )
 }
-export function createGame({ players, small, big, dealer = 0, chips, startingStack, minutes }) {
+export function createGame({
+  players,
+  small,
+  big,
+  dealer = 0,
+  chips,
+  startingStack,
+  minutes,
+  rules = {},
+  hands,
+}) {
+  validateRules(rules)
   validateSettings({ small, big, chips })
   requireThat(
     players.length >= 2 && players.every((p) => validAmount(p.stack)),
@@ -56,9 +99,12 @@ export function createGame({ players, small, big, dealer = 0, chips, startingSta
   )
   requireThat(Number.isInteger(dealer) && players[dealer])
   return deal({
-    ...(levels.includes(minutes)
-      ? { clock: { minutes, level: 1, deadline: Date.now() + minutes * 60000 } }
-      : {}),
+    rules: { ...rules },
+    ...(handLevels.includes(hands)
+      ? { clock: { hands, level: 1, left: hands } }
+      : levels.includes(minutes)
+        ? { clock: { minutes, level: 1, deadline: Date.now() + minutes * 60000 } }
+        : {}),
     players: players.map(({ name, stack, avatar }, i) => ({
       id: i,
       name: name.trim(),
@@ -79,7 +125,10 @@ export function createGame({ players, small, big, dealer = 0, chips, startingSta
 }
 export const levels = [5, 10, 15, 20, 30]
 export function levelDue(clock, now = Date.now()) {
-  return !!clock && (clock.queued || (!('paused' in clock) && clock.deadline <= now))
+  return (
+    !!clock &&
+    (clock.queued || (!('paused' in clock) && (clock.hands ? clock.left === 0 : clock.deadline <= now)))
+  )
 }
 function deal(g) {
   if (!g.voided && levelDue(g.clock)) {
@@ -87,9 +136,12 @@ function deal(g) {
       g.small *= 2
       g.big *= 2
       const { level, minutes } = g.clock
-      g.clock = { level: level + 1, minutes, deadline: Date.now() + minutes * 60000 }
+      g.clock = g.clock.hands
+        ? { level: level + 1, hands: g.clock.hands, left: g.clock.hands }
+        : { level: level + 1, minutes, deadline: Date.now() + minutes * 60000 }
     } else delete g.clock
   }
+  if (g.clock?.hands && !g.voided && g.clock.paused == null) g.clock.left--
   const ps = g.players
   const count = ps.filter(funded).length
   requireThat(count >= 2, 'Rebuy for at least two players.')
@@ -106,6 +158,10 @@ function deal(g) {
   g.phase = 'betting'
   g.price = g.big
   g.increment = g.big
+  delete g.checked
+  delete g.breakUntil
+  delete g.straddler
+  delete g.twice
   delete g.voided
   delete g.board
   delete g.showdown
@@ -115,30 +171,73 @@ function deal(g) {
   g.pots = []
   g.wins = []
   for (const p of ps)
-    Object.assign(p, { fold: !funded(p), out: !funded(p), bet: 0, paid: 0, acted: null, action: '' })
+    Object.assign(p, {
+      dead: 0,
+      mucked: false,
+      fold: !funded(p),
+      out: !funded(p),
+      bet: 0,
+      paid: 0,
+      acted: null,
+      action: '',
+    })
   g.sb = count === 2 ? g.dealer : next(ps, g.dealer, funded)
   g.bb = next(ps, g.sb, funded)
+  if (g.rules?.mode === 'counter') {
+    g.phase = 'counter'
+    g.turn = -1
+    g.price = 0
+    log(g, 'Chip counter opened')
+    return g
+  }
   log(
     g,
     ps[g.dealer].name +
       ' deals' +
       (g.clock ? ' · Level ' + g.clock.level + ' · ' + format(g.small) + ' / ' + format(g.big) : ''),
   )
+  if (g.rules?.ante === 'each') {
+    for (const p of ps)
+      if (!p.fold) {
+        pay(p, anteSize(g))
+        p.bet = 0
+      }
+    log(g, 'Each seat antes up to ' + format(anteSize(g)))
+  }
   for (const i of [g.sb, g.bb]) {
     pay(ps[i], i === g.sb ? g.small : g.big)
     log(g, ps[i].name + ' posts ' + (i === g.sb ? 'small' : 'big') + ' blind · ' + format(ps[i].bet))
   }
-  return advance(g, g.bb)
+  if (g.rules?.ante === 'bb') {
+    const p = ps[g.bb]
+    p.dead = Math.min(p.stack, g.big)
+    p.paid += p.dead
+    p.stack -= p.dead
+    log(g, p.name + ' posts big blind ante · ' + format(p.dead))
+  }
+  if (count >= 3 && g.rules?.straddle) {
+    const i = next(ps, g.bb, (p) => !p.fold)
+    if (ps[i].stack >= 2 * g.big) {
+      g.straddler = i
+      g.price = g.increment = 2 * g.big
+      pay(ps[i], g.price)
+      log(g, ps[i].name + ' straddles · ' + format(g.price))
+    }
+  }
+  return advance(g, g.straddler ?? g.bb)
 }
 
 export function options(g) {
   if (g.phase !== 'betting') return {}
   const p = g.players[g.turn]
-  const max = p.bet + p.stack
+  let max = p.bet + p.stack
+  const call = Math.min(g.price - p.bet, p.stack)
+  if (g.rules?.mode === 'omaha') max = Math.min(max, p.bet + call + sum(g.players, 'paid') + call)
+  if (g.rules?.mode === 'limit') max = Math.min(max, g.price + g.increment, g.increment * 4)
   const reopened = p.acted === null || g.price - p.acted >= g.increment
   const canRaise = reopened && max > g.price && g.players.some((other, i) => i !== g.turn && active(other))
   return {
-    call: Math.min(g.price - p.bet, p.stack),
+    call,
     min: Math.min(g.price + g.increment, max),
     max,
     canRaise,
@@ -146,12 +245,13 @@ export function options(g) {
 }
 
 // Walk through contribution levels, retaining dead money from folded seats.
+const livePaid = (p) => p.paid - (p.dead || 0)
 export function potsFor(ps) {
-  const levels = [...new Set(ps.map((p) => p.paid).filter(Boolean))].sort((a, b) => a - b)
+  const levels = [...new Set(ps.map(livePaid).filter(Boolean))].sort((a, b) => a - b)
   const pots = []
   let prev = 0
   for (const level of levels) {
-    const contributors = ps.flatMap((p, i) => (p.paid >= level ? [i] : []))
+    const contributors = ps.flatMap((p, i) => (livePaid(p) >= level ? [i] : []))
     const eligible = contributors.filter((i) => !ps[i].fold)
     const amount = (level - prev) * contributors.length
     const last = pots.at(-1)
@@ -159,14 +259,37 @@ export function potsFor(ps) {
     else pots.push({ amount, eligible })
     prev = level
   }
+  if (pots.length) pots[0].amount += ps.reduce((n, p) => n + (p.dead || 0), 0)
   return pots
 }
+export function showdownPots(g) {
+  const pots = potsFor(g.players)
+  for (const pot of pots) pot.eligible = pot.eligible.filter((i) => !g.players[i].mucked)
+  if (!g.twice) return pots
+  return [1, 2].flatMap((run) =>
+    pots
+      .map(({ amount, eligible }, number) => ({
+        run,
+        number,
+        amount: run === 1 ? Math.ceil(amount / 2) : Math.floor(amount / 2),
+        eligible,
+      }))
+      .filter((p) => p.amount),
+  )
+}
+export const potName = (pot, i) =>
+  (pot.run ? 'Board ' + pot.run + ' · ' : '') +
+  ((pot.number ?? i) ? 'Side pot ' + (pot.number ?? i) : 'Main pot')
+export const canMuck = (g, i) =>
+  g.phase === 'showdown' &&
+  g.pots.some((p) => p.eligible.includes(i)) &&
+  g.pots.every((p) => p.eligible.some((j) => j !== i))
 
 function finish(g, sole) {
   const ps = g.players
   g.turn = -1
-  const [high, second] = [...ps].sort((a, b) => b.paid - a.paid)
-  const refund = high.paid - second.paid
+  const [high, second] = [...ps].sort((a, b) => livePaid(b) - livePaid(a))
+  const refund = livePaid(high) - livePaid(second)
   if (refund > 0) {
     high.stack += refund
     high.paid -= refund
@@ -190,6 +313,7 @@ function finish(g, sole) {
 // still qualifies must win again, including any ties that remain eligible.
 export function forcedWinners(pot, previous = []) {
   if (pot.eligible.length === 1) return pot.eligible
+  if (pot.run && pot.number === 0) return []
   return previous.filter((i) => pot.eligible.includes(i))
 }
 
@@ -232,13 +356,14 @@ function award(g, choices) {
         ps[i].name +
           ' wins ' +
           format(share) +
-          (j ? ' · side pot ' + j : '') +
-          (g.showdown ? ' · ' + g.showdown.hands[i].name : ''),
+          (pot.run ? ' · ' + potName(pot, j) : j ? ' · side pot ' + j : '') +
+          (g.showdown ? ' · ' + (pot.run === 2 ? g.showdown.second : g.showdown).hands[i].name : ''),
       )
     })
   })
   for (const { i } of g.wins) ps[i].handsWon = (ps[i].handsWon || 0) + 1
   ps.forEach((p) => {
+    p.dead = 0
     p.paid = 0
   })
   g.phase = 'done'
@@ -259,7 +384,7 @@ function advance(g, from) {
   if (g.street === 3) return finish(g, -1)
   g.street++
   g.price = 0
-  g.increment = g.big
+  g.increment = g.rules?.mode === 'limit' && g.street >= 2 ? 2 * g.big : g.big
   ps.forEach((p) => Object.assign(p, { bet: 0, acted: null, action: '' }))
   log(g, 'Deal the ' + streets[g.street].toLowerCase())
   g.turn = next(ps, g.dealer, active)
@@ -271,9 +396,74 @@ export function move(state, action) {
   const { type, amount } = action
   const ps = g.players
 
+  if (g.phase === 'counter') {
+    const p = ps[action.i],
+      total = sum(ps, 'paid')
+    if (type === 'put') {
+      requireThat(
+        Number.isInteger(action.i) && p && validAmount(amount) && amount <= p.stack,
+        'Check your stack.',
+      )
+      pay(p, amount)
+      p.bet = 0
+      log(g, p.name + ' puts in ' + format(amount))
+    } else {
+      requireThat(total > 0)
+      const start = g.log.length
+      if (type === 'collect') {
+        const ids = action.ids
+        requireThat(
+          Array.isArray(ids) &&
+            ids.length &&
+            new Set(ids).size === ids.length &&
+            ids.every((i) => Number.isInteger(i) && ps[i]),
+        )
+        for (const { i, amount } of potShares(g, { amount: total }, ids)) {
+          ps[i].stack += amount
+          ps[i].handsWon++
+          log(g, ps[i].name + ' collects ' + format(amount))
+        }
+      } else {
+        requireThat(type === 'return')
+        for (const player of ps) player.stack += player.paid
+        log(g, 'Returned contributions')
+      }
+      g.lastResult = g.log
+        .slice(start)
+        .map((row) => row.text)
+        .join(' · ')
+      for (const player of ps) player.paid = 0
+      g.hand++
+      log(g, 'New pot')
+    }
+    return g
+  }
+  if (g.phase === 'showdown' && ['twice', 'muck'].includes(type)) {
+    if (type === 'twice') {
+      requireThat(g.street < 3)
+      g.twice = !g.twice
+      log(g, g.twice ? 'Run twice' : 'Run once')
+    } else {
+      requireThat(canMuck(g, action.i), 'Keep a winner for every pot.')
+      ps[action.i].mucked = true
+      log(g, ps[action.i].name + ' mucks')
+    }
+    delete g.draftCards
+    g.pots = showdownPots(g)
+    return g
+  }
+  if (type === 'break') {
+    requireThat(g.phase === 'done' && breakDue(g) && !g.breakUntil)
+    g.breakUntil = Date.now() + 300000
+    log(g, 'Five-minute break')
+    return g
+  }
   if (type === 'clock') {
     const c = g.clock
-    if (action.minutes === 0) delete g.clock
+    delete g.breakUntil
+    if (handLevels.includes(action.hands))
+      g.clock = { hands: action.hands, left: action.hands - Number(g.phase !== 'done'), level: c?.level || 1 }
+    else if (action.minutes === 0) delete g.clock
     else if (levels.includes(action.minutes)) {
       g.clock = {
         minutes: action.minutes,
@@ -284,9 +474,9 @@ export function move(state, action) {
       requireThat(c)
       if (action.advance) c.queued = true
       else if ('paused' in c) {
-        c.deadline = Date.now() + c.paused
+        if (!c.hands) c.deadline = Date.now() + c.paused
         delete c.paused
-      } else c.paused = Math.max(0, c.deadline - Date.now())
+      } else c.paused = c.hands ? 0 : Math.max(0, c.deadline - Date.now())
     }
     log(
       g,
@@ -296,7 +486,9 @@ export function move(state, action) {
           ? 'Blinds double next hand'
           : g.clock.paused != null
             ? 'Clock paused'
-            : 'Clock running · ' + g.clock.minutes + ' min levels',
+            : g.clock.hands
+              ? 'Level every ' + g.clock.hands + ' hands'
+              : 'Clock running · ' + g.clock.minutes + ' min levels',
     )
     return g
   }
@@ -337,7 +529,7 @@ export function move(state, action) {
   if (type === 'void' && g.phase !== 'done') {
     for (const p of ps) {
       p.stack += p.paid
-      p.paid = p.bet = 0
+      p.dead = p.paid = p.bet = 0
     }
     g.turn = -1
     g.phase = 'done'
@@ -352,7 +544,7 @@ export function move(state, action) {
   }
   if (g.phase === 'showdown' && type === 'award') {
     if (!action.cards) return award(g, action.winners)
-    g.showdown = resolveCards(g.pots, action.cards)
+    g.showdown = resolveGameCards(g, action.cards)
     return award(g, g.showdown.winners)
   }
   if (g.phase === 'done') {
@@ -405,6 +597,9 @@ export function move(state, action) {
     }
     requireThat(type === 'rebuy' && validAmount(amount) && Number.isInteger(action.i) && ps[action.i])
     requireThat(!ps[action.i].left && Number.isSafeInteger(ps[action.i].buyIn + amount))
+    const rebuys = ps[action.i].rebuys || 0
+    requireThat(!g.rules?.rebuys || rebuys < g.rules.rebuys, 'This player has used all top-ups.')
+    ps[action.i].rebuys = rebuys + 1
     ps[action.i].stack += amount
     ps[action.i].out = false
     if (ps[action.i].buyIn != null) ps[action.i].buyIn += amount

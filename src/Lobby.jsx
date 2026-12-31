@@ -1,3 +1,4 @@
+import { modes } from './game'
 import { Replay, Status } from './Session'
 import { stakesFor } from './stakes'
 import React, { useState, useEffect } from 'react'
@@ -56,6 +57,12 @@ export function usePrefs() {
       stored = JSON.parse(localStorage.getItem('allInOptions')) || {}
     } catch {}
     return {
+      left: false,
+      large: false,
+      es: false,
+      locale: 'en-US',
+      fixed: false,
+      shot: 0,
       handoff: false,
       four: false,
       twoTap: false,
@@ -259,6 +266,31 @@ function Settings({ t, prefs, change, enabled, toggle, open, install }) {
       <div className="roomLabel">At the table</div>
       <div className="surfaceBox">
         <Setting
+          title="Left-handed actions"
+          checked={prefs.left}
+          change={() => change('left')}
+          detail="Move Raise to the left and Fold to the right"
+        />
+        <Setting
+          title="Larger amounts"
+          checked={prefs.large}
+          change={() => change('large')}
+          detail="Boost the pot, stack and price on your turn"
+        />
+        <Setting
+          title="Acciones en español"
+          checked={prefs.es}
+          change={() => change('es')}
+          detail="Spanish turn prompts and betting buttons. Menus stay in English."
+        />
+        {choices(
+          'Number format',
+          'locale',
+          ['en-US', 'en-IN', 'de-DE', 'fr-FR'],
+          ['123,456', '1,23,456', '123.456', '123 456'],
+          'Amounts are always whole chips',
+        )}
+        <Setting
           title="Four-color suits"
           checked={prefs.four}
           change={() => change('four')}
@@ -349,7 +381,9 @@ function Settings({ t, prefs, change, enabled, toggle, open, install }) {
 }
 
 function logText(rows) {
-  return rows.map((l) => '#' + l.hand + ' · ' + streets[l.street] + ' · ' + l.text).join('\n')
+  return rows
+    .map((l) => '#' + l.hand + ' · ' + (l.counter ? 'Chip counter' : streets[l.street]) + ' · ' + l.text)
+    .join('\n')
 }
 function exportLog(rows, hand) {
   const txt = logText(rows)
@@ -403,7 +437,7 @@ function Activity({ game, t }) {
           <React.Fragment key={i}>
             {(entry.hand !== rows[i - 1]?.hand || entry.street !== rows[i - 1]?.street) && (
               <div className="roomLabel">
-                Hand #{entry.hand} · {streets[entry.street]}
+                Hand #{entry.hand} · {entry.counter ? 'Chip counter' : streets[entry.street]}
               </div>
             )}
             <div className="activityRow" data-win={entry.text.includes(' wins ')}>
@@ -529,7 +563,7 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
           </div>
           <section>
             <div className="kicker">
-              {t.storageWarning || (saved ? 'Saved on this device' : 'No-limit Texas Hold’em')}
+              {t.storageWarning || (saved ? modes[g.rules?.mode || 'holdem'] : 'Pass & play poker')}
             </div>
             {saved ? (
               <h1>
@@ -548,7 +582,13 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
               <div className="resumeLine">
                 <Users size={16} />
                 {g.players.length} players <span /> Hand #{g.hand} <span />
-                {g.phase === 'done' ? 'Complete' : g.phase === 'showdown' ? 'Showdown' : streets[g.street]}
+                {g.phase === 'counter'
+                  ? 'Counter'
+                  : g.phase === 'done'
+                    ? 'Complete'
+                    : g.phase === 'showdown'
+                      ? 'Showdown'
+                      : streets[g.street]}
               </div>
             ) : (
               <p>Deal real cards and pass one phone to bet.</p>
@@ -560,7 +600,7 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
               {saved && g.turn >= 0
                 ? ' · ' + g.players[g.turn].name + ' to act'
                 : saved
-                  ? ' · Hand #' + g.hand
+                  ? ' · Saved on this device'
                   : ' · No account needed'}
             </div>
             <div className="startButtons">

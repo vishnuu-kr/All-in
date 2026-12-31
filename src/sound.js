@@ -193,6 +193,21 @@ export function sound(type, preview = false) {
     return
   }
   switch (type) {
+    case 'time':
+      thud(0, 0.8, 0.24)
+      rim(0.035, 0.06, 1.04)
+      thud(0.18, 0.85, 0.26)
+      break
+    case 'put':
+      tap(0, 1.09)
+      thud(0.07, 0.8)
+      tap(0.1, 0.92, 0.2)
+      break
+    case 'collect':
+      sweep(0.33, 0.09, 1900)
+      for (let i = 0; i < 6; i++) hit(0, 0.1 + i * 0.042, 0, 0.15, 0.9 + i * 0.054, 0.28, (i - 3) * 0.18)
+      impact(0.35, 0.3)
+      break
     case 'remove':
       thud(0, 0.82, 0.32)
       tap(0.06, 1.23, 0.2)

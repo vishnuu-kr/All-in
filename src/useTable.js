@@ -320,6 +320,12 @@ export function useTable(notify, hide, instant = false) {
     nextLabel: future.at(-1)?.tail[0]?.text,
     canRedo: !!future.length,
     bookmark,
+    checklist(i) {
+      if (locked.current || !owner.current) return
+      const list = game.checked || []
+      const checked = list.includes(i) ? list.filter((n) => n !== i) : [...list, i]
+      save({ ...game, checked }, past, future, event)
+    },
     event,
     transition,
   }

@@ -1,7 +1,16 @@
 import React, { useState, useRef, useLayoutEffect } from 'react'
 import { ChevronRight, Crown, Delete, Pencil, Trophy } from 'lucide-react'
-import { categories, contenders, ranks, resolveCards, suits } from './hands'
-import { format as fmt, potShares } from './game'
+import {
+  categories,
+  contenders,
+  ranks,
+  resolveGameCards,
+  cardCount,
+  sharedCount,
+  holeCount,
+  suits,
+} from './hands'
+import { format as fmt, potShares, potName } from './game'
 import { sound } from './sound'
 import './cards.css'
 
@@ -67,12 +76,25 @@ function Reason({ game, report, index }) {
   )
 }
 export function CardReport({ game, report }) {
+  if (!report.second) return <SingleReport game={game} report={report} />
+  const first = game.pots.filter((p) => p.run === 1)
+  return (
+    <>
+      <SingleReport
+        game={{ ...game, pots: first }}
+        report={{ ...report, winners: report.winners.slice(0, first.length) }}
+      />
+      <SingleReport game={{ ...game, pots: game.pots.slice(first.length) }} report={report.second} />
+    </>
+  )
+}
+function SingleReport({ game, report }) {
   return (
     <div className="cardReport">
       {report.winners.map((ids, j) => (
         <section key={j} className="bestCards">
           <div className="cardLabel">
-            <Crown size={17} /> {j ? 'Side pot ' + j : 'Main pot'} · {fmt(game.pots[j].amount)}{' '}
+            <Crown size={17} /> {potName(game.pots[j], j)} · {fmt(game.pots[j].amount)}{' '}
             {ids.length > 1 ? ' · Split' : ''}
           </div>
           {potShares(game, game.pots[j], ids).map(({ i, amount }) => (
@@ -106,24 +128,40 @@ export function CardReport({ game, report }) {
 export function CardPicker({ t, hide }) {
   const game = t.game
   const players = contenders(game.pots)
-  const count = 5 + 2 * players.length
+  const count = cardCount(game),
+    size = holeCount(game.rules?.mode),
+    short = game.rules?.mode === 'short'
+  const extra = 5 + size * players.length
+  const common = sharedCount(game)
+  const indexLabel = (i) =>
+    i < 5
+      ? 'Board ' + (i + 1)
+      : i >= extra
+        ? 'Board 2 · card ' + (common + i - extra + 1)
+        : game.players[players[Math.floor((i - 5) / size)]].name + ' card ' + (((i - 5) % size) + 1)
   const cards = game.draftCards || Array(count).fill(null)
   const [cursor, setCursor] = useState(() => Math.max(0, cards.indexOf(null)))
   const [suit, setSuit] = useState('s')
   const [report, setReport] = useState(null)
   const group = useRef(null)
   const left = cards.filter((c) => !c).length
-  const activeName = cursor < 5 ? 'Board' : game.players[players[Math.floor((cursor - 5) / 2)]].name
+  const activeName =
+    cursor >= extra
+      ? 'Board 2'
+      : cursor < 5
+        ? 'Board'
+        : game.players[players[Math.floor((cursor - 5) / size)]].name
   useLayoutEffect(() => {
     const list = group.current
     if (!list) return
     const row = list.querySelector('[aria-pressed=true]')?.parentElement
     if (row) list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2
   }, [cursor, report])
-  if (count > 52)
+  if (count > (short ? 36 : 52))
     return (
       <p>
-        A 52-card deck fits five board cards and up to 23 live pairs. Use manual selection for this showdown.
+        This layout needs {count} different cards from a {short ? 36 : 52}-card deck. Use manual selection for
+        this showdown.
       </p>
     )
   if (report)
@@ -172,12 +210,7 @@ export function CardPicker({ t, hide }) {
     return (
       <button
         key={index}
-        aria-label={
-          (index < 5
-            ? 'Board ' + (index + 1)
-            : game.players[players[Math.floor((index - 5) / 2)]].name + ' card ' + (((index - 5) % 2) + 1)) +
-          (card ? ', ' + describe(card) : '')
-        }
+        aria-label={indexLabel(index) + (card ? ', ' + describe(card) : '')}
         aria-pressed={cursor === index}
         onClick={() => {
           setCursor(index)
@@ -191,25 +224,34 @@ export function CardPicker({ t, hide }) {
   return (
     <div className="cardPicker">
       <div className="cardLabel">
-        Community cards{' '}
+        {game.twice ? 'Board 1' : 'Community cards'}{' '}
         <span>
           {count - left} / {count}
         </span>
       </div>
       <div className="cardSlots">{[0, 1, 2, 3, 4].map(slot)}</div>
       <div className="handsList" ref={group}>
+        {game.twice && (
+          <div className="holeRow secondBoard">
+            <strong aria-label="Board 2">Ⅱ</strong>
+            {Array.from({ length: 5 - common }, (_, n) => slot(extra + n))}
+          </div>
+        )}
         {players.map((id, i) => (
           <div className="holeRow" key={id}>
             <strong>{game.players[id].name}</strong>
-            {slot(5 + 2 * i)}
-            {slot(6 + 2 * i)}
+            {Array.from({ length: size }, (_, j) => slot(5 + size * i + j))}
           </div>
         ))}
       </div>
       <div className="deckPanel">
         <div className="cardLabel">
           <strong>{activeName}</strong> ·{' '}
-          {cursor < 5 ? 'Card ' + (cursor + 1) + ' of 5' : 'Card ' + (((cursor - 5) % 2) + 1) + ' of 2'}
+          {cursor >= extra
+            ? 'Card ' + (common + cursor - extra + 1) + ' of 5'
+            : cursor < 5
+              ? 'Card ' + (cursor + 1) + ' of 5'
+              : 'Card ' + (((cursor - 5) % size) + 1) + ' of ' + size}
         </div>
         <div className="suitTabs">
           {[...suits].map((s) => (
@@ -228,7 +270,7 @@ export function CardPicker({ t, hide }) {
           ))}
         </div>
         <div className="deckRanks">
-          {[...ranks].reverse().map((r) => {
+          {[...ranks.slice(short ? 4 : 0)].reverse().map((r) => {
             const card = r + suit
             return (
               <button
@@ -249,7 +291,7 @@ export function CardPicker({ t, hide }) {
           className="wide primary"
           disabled={!!left}
           onClick={(e) => {
-            setReport(resolveCards(game.pots, cards))
+            setReport(resolveGameCards(game, cards))
             e.currentTarget.closest('.sheet').scrollTop = 0
             sound('select')
           }}
@@ -274,20 +316,40 @@ const examples = [
   ['Ah Ad Js 7c 4s', 'Two cards of the same rank.'],
   ['As Qd 9h 6s 3c', 'Compare the highest card, then the next.'],
 ]
-export function Ranks() {
+export function Ranks({ mode }) {
+  const short = mode === 'short'
+  const list = short ? [0, 1, 2, 4, 3, 5, 6, 7, 8, 9] : examples.map((_, i) => i)
+  const six = [
+    'Ah Kh Qh Jh Th',
+    '9h 8h 7h 6h Ah',
+    'Qc Qh Qd Qs 6s',
+    '9h 9d 9c 7c 7s',
+    'Ad Jd Td 9d 6d',
+    '9c 8h 7s 6d Ah',
+    'Ks Kh Kc 9d 6c',
+    'Ks Kd 7c 7h 6s',
+    'Ah Ad Js 9c 6d',
+    'As Qd 9h 8d 6s',
+  ]
+
   return (
     <div className="handGuide">
       <p>Strongest first. Compare the best five cards. Equal hands split the pot, regardless of suit.</p>
-      {examples.map(([cards, detail], i) => (
-        <section key={cards}>
-          <h3>
-            <span className="rankNo">{String(i + 1).padStart(2, '0')}</span>
-            {categories.at(-1 - i)}
-          </h3>
-          <Line cards={cards.split(' ')} />
-          <small>{detail}</small>
-        </section>
-      ))}
+      {short && <p>Short deck · A-6-7-8-9 is the lowest straight.</p>}
+      {mode === 'omaha' && <p>Use exactly two private cards and three board cards.</p>}
+      {list.map((idx, i) => {
+        const [cards, detail] = examples[idx]
+        return (
+          <section key={cards}>
+            <h3>
+              <span className="rankNo">{String(i + 1).padStart(2, '0')}</span>
+              {categories.at(-1 - idx)}
+            </h3>
+            <Line cards={(short ? six[idx] : cards).split(' ')} />
+            <small>{detail}</small>
+          </section>
+        )
+      })}
     </div>
   )
 }
@@ -375,7 +437,7 @@ function ShowdownLesson() {
     </>
   )
 }
-export function Guide() {
+export function Guide({ mode = 'holdem' }) {
   const [page, setPage] = useState(0)
   const tabs = ['Deal', 'Bet', 'Showdown', 'Hands']
   return (
@@ -394,6 +456,9 @@ export function Guide() {
           </button>
         ))}
       </div>
+      {mode !== 'holdem' && page !== 3 && (
+        <p>This lesson uses no-limit Hold’em. See Table tools for your current game’s rules.</p>
+      )}
       {page === 0 && <Streets />}
       {page === 1 && (
         <>
@@ -428,8 +493,25 @@ export function Guide() {
           ))}
         </>
       )}
-      {page === 2 && <ShowdownLesson />}
-      {page === 3 && <Ranks />}
+      {page === 2 && (
+        <>
+          <ShowdownLesson />
+          <details className="clubFold">
+            <summary>Who can win a side pot?</summary>
+            <p>Ana has 50. Ben and Jo each put in 120. Ana goes all in.</p>
+            <div className="clubMeter">
+              <i />
+              150 · all three
+            </div>
+            <div className="clubMeter side">140 · Ben and Jo</div>
+            <p>
+              Everyone matched 50. Only Ben and Jo matched the extra 70 each. Ana can win 150, even with the
+              best cards at the table. If Ben wins the main pot outright, he also wins the side pot.
+            </p>
+          </details>
+        </>
+      )}
+      {page === 3 && <Ranks mode={mode} />}
       {page < 3 && (
         <button
           className="primary wide"

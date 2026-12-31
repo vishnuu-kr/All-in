@@ -16,7 +16,7 @@ import {
   Users,
   RotateCcw,
 } from 'lucide-react'
-import { format as fmt, options, sum } from './game'
+import { format as fmt, options, sum, breakDue } from './game'
 import { potArt, rackArt } from './art'
 import { useMotion } from './motion'
 import { sound, asset } from './sound'
@@ -67,7 +67,9 @@ export function Face({ p }) {
   return <img className="face" alt="" src={asset('/face' + (p.avatar % 9) + '.webp')} draggable="false" />
 }
 export function position(g, i) {
-  return [g.dealer === i ? 'D' : '', g.sb === i ? 'SB' : g.bb === i ? 'BB' : ''].filter(Boolean).join(' · ')
+  return [g.dealer === i ? 'D' : '', g.sb === i ? 'SB' : g.bb === i ? 'BB' : g.straddler === i ? 'STR' : '']
+    .filter(Boolean)
+    .join(' · ')
 }
 // Each new chip lands on an existing column. Favor the high stack at the back.
 const columns = [
@@ -155,7 +157,7 @@ function Pot({ t, open }) {
 }
 function Seat({ g, i, n, open, transition, draft }) {
   const p = g.players[i]
-  const { showDepth, handoff } = React.useContext(PlaySettings)
+  const { showDepth, handoff, es } = React.useContext(PlaySettings)
   const front = n === 0,
     role = position(g, i),
     win = g.wins.some((w) => w.i === i)
@@ -163,7 +165,7 @@ function Seat({ g, i, n, open, transition, draft }) {
   const stack = win && transition ? p.stack - g.wins.find((w) => w.i === i).amount : p.stack
   const due = acting ? Math.min(p.stack, g.price - p.bet) : 0
   const sizing = acting && wholeChips(draft) && +draft <= stack && +draft > 0
-  const decision = sizing ? fmt(Number(draft)) : due ? fmt(due) : 'Free'
+  const decision = sizing ? fmt(Number(draft)) : due ? fmt(due) : es ? 'Gratis' : 'Free'
   const status = p.out
     ? p.left
       ? 'Left'
@@ -226,11 +228,12 @@ function Seat({ g, i, n, open, transition, draft }) {
         <Face p={p} />
         <span className="seat-copy" style={{ '--length': fmt(p.stack).length }}>
           <b>
+            {es && acting && !handoff ? 'Turno de ' : ''}
             {p.name}
-            {acting && !handoff ? '’s turn' : ''}
+            {acting && !handoff && !es ? '’s turn' : ''}
           </b>
           <span>
-            {front && <span className="stackLabel">Stack</span>}
+            {front && <span className="stackLabel">{es ? 'Fichas' : 'Stack'}</span>}
             <span className="balance">{fmt(stack)}</span>
           </span>
           {front && acting && showDepth && (
@@ -240,7 +243,19 @@ function Seat({ g, i, n, open, transition, draft }) {
         </span>
         {front && acting && (
           <span className="decision" data-sizing={sizing} style={{ '--digits': decision.length }}>
-            <small>{sizing ? 'You pay' : due ? 'To call' : 'To check'}</small>
+            <small>
+              {es
+                ? sizing
+                  ? 'Pagas'
+                  : due
+                    ? 'Igualar'
+                    : 'Pasar'
+                : sizing
+                  ? 'You pay'
+                  : due
+                    ? 'To call'
+                    : 'To check'}
+            </small>
             <strong>{decision}</strong>
           </span>
         )}
@@ -460,9 +475,25 @@ function Finish({ t, open }) {
         {done && <button onClick={() => open('result')}>Results</button>}
         <button
           className="primary"
-          onClick={() => (done ? (ready ? act({ type: 'next' }) : open('players')) : open('result'))}
+          onClick={() =>
+            done
+              ? ready
+                ? breakDue(g)
+                  ? open('interval')
+                  : act({ type: 'next' })
+                : open('players')
+              : open('result')
+          }
         >
-          {done ? (ready ? 'Next hand' : g.scheduled?.length ? 'Review seats' : 'Rebuy') : 'Choose winners'}
+          {done
+            ? ready
+              ? breakDue(g)
+                ? 'Break'
+                : 'Next hand'
+              : g.scheduled?.length
+                ? 'Review seats'
+                : 'Rebuy'
+            : 'Choose winners'}
           <ChevronRight />
         </button>
       </div>
@@ -472,7 +503,7 @@ function Finish({ t, open }) {
 
 function Controls({ t, open, amount, setAmount }) {
   const { game: g, act, undo, canUndo } = t
-  const { guardAllIn: protect, twoTap } = React.useContext(PlaySettings)
+  const { guardAllIn: protect, twoTap, es } = React.useContext(PlaySettings)
   const guardAllIn = protect || twoTap
   const [colors, setColors] = useState([])
   const [counts, setCounts] = useState({})
@@ -481,9 +512,27 @@ function Controls({ t, open, amount, setAmount }) {
   const p = g.players[g.turn]
   // Every control works in chips leaving the stack now. Only the rules engine
   // takes a round total, so convert at the two boundaries, here and in commit.
-  const { call, min: minTotal, canRaise } = options(g)
+  const { call, min: minTotal, max: maxTotal, canRaise } = options(g)
   const min = canRaise ? minTotal - p.bet : 0
-  const max = p?.stack ?? 0
+  const max = p ? maxTotal - p.bet : 0
+  const capped = p && max < p.stack
+  const caption = (v) =>
+    es
+      ? {
+          Fold: 'Retirarse',
+          Call: 'Igualar',
+          Check: 'Pasar',
+          Raise: 'Subir',
+          Bet: 'Apostar',
+          'Call all-in': 'Igualar todo',
+          'All in': 'Todo',
+          Min: 'Mín.',
+          Max: 'Máx.',
+        }[v] || v
+      : v === 'Raise'
+        ? 'Raise · pay'
+        : v
+  const callName = caption(call === p?.stack ? 'Call all-in' : call ? 'Call' : 'Check')
   const verb = g.price ? 'Raise' : 'Bet'
   const editing = amount !== null
   const malformed = editing && amount !== '' && !wholeChips(amount)
@@ -493,7 +542,7 @@ function Controls({ t, open, amount, setAmount }) {
     act({ type: 'raise', amount: p.bet + chips, colors: selected, origins })
   }
   const allIn = (origins) => {
-    if (!canRaise) return
+    if (!canRaise || capped) return
     if (guardAllIn) {
       adjust(max)
       sound('select')
@@ -501,7 +550,7 @@ function Controls({ t, open, amount, setAmount }) {
   }
   // The first chip replaces the suggested minimum.
   const chipTotal = (i) => (editing && !suggested ? payment : 0) + g.chips[i]
-  const actionName = (n) => (n === max ? 'All in' : verb)
+  const actionName = (n) => (n === p.stack ? 'All in' : verb)
   const actionAmount = (n) => fmt(n)
   const rack = useRack({
     busy: !!t.transition,
@@ -514,13 +563,15 @@ function Controls({ t, open, amount, setAmount }) {
         ready
           ? total < min
             ? 'Add ' + fmt(min - total) + ' more to ' + verb.toLowerCase()
-            : total === max
-              ? guardAllIn || chipTotal(i) > max
-                ? 'Release to preview all in'
-                : 'Release for all in'
-              : twoTap
-                ? 'Release to preview ' + fmt(total)
-                : 'Release to pay ' + fmt(total)
+            : capped && chipTotal(i) > max
+              ? 'Release to preview ' + fmt(max)
+              : total === p.stack
+                ? guardAllIn || chipTotal(i) > max
+                  ? 'Release to preview all in'
+                  : 'Release for all in'
+                : twoTap
+                  ? 'Release to preview ' + fmt(total)
+                  : 'Release to pay ' + fmt(total)
           : horizontal
             ? 'Push left or drag to pot'
             : 'Push up or drag to pot',
@@ -528,7 +579,7 @@ function Controls({ t, open, amount, setAmount }) {
     },
     drop(i, origins) {
       const total = Math.min(max, chipTotal(i))
-      if (twoTap || total < min || chipTotal(i) > max || (guardAllIn && total === max)) {
+      if (twoTap || total < min || chipTotal(i) > max || (guardAllIn && total === p.stack)) {
         addChip(null, i)
         return
       }
@@ -597,12 +648,12 @@ function Controls({ t, open, amount, setAmount }) {
       <div className="tray">
         <button
           className="side undo"
-          aria-label={editing ? 'Clear bet' : 'Undo'}
+          aria-label={es ? (editing ? 'Borrar' : 'Deshacer') : editing ? 'Clear bet' : 'Undo'}
           disabled={!editing && !canUndo}
           onClick={editing ? reset : undo}
         >
           {editing ? <RotateCcw /> : <Undo2 />}
-          <span>{editing ? 'Clear' : 'Undo'}</span>
+          <span>{es ? (editing ? 'Borrar' : 'Deshacer') : editing ? 'Clear' : 'Undo'}</span>
         </button>
         <div className="betContext" aria-live="polite" aria-atomic="true">
           {editing ? (
@@ -611,36 +662,55 @@ function Controls({ t, open, amount, setAmount }) {
                 <b className="paymentSplit">
                   {call ? (
                     <>
-                      <span>Call {fmt(call)}</span> <span>+ raise {fmt(payment - call)}</span>
+                      <span>
+                        {es ? 'Igualar' : 'Call'} {fmt(call)}
+                      </span>{' '}
+                      <span>
+                        + {es ? 'subir' : 'raise'} {fmt(payment - call)}
+                      </span>
                     </>
                   ) : (
-                    'Pay ' + fmt(payment)
+                    (es ? 'Pagar ' : 'Pay ') + fmt(payment)
                   )}
                 </b>
                 <span className="leftover">
                   {p.bet > 0 ? fmt(p.bet + payment) + ' total · ' : ''}
-                  {fmt(max - payment)} left
+                  {fmt(p.stack - payment)} {es ? 'restantes' : 'left'}
                 </span>
               </>
             ) : (
               <b>
                 {malformed
-                  ? 'Use whole chips only'
+                  ? es
+                    ? 'Solo fichas enteras'
+                    : 'Use whole chips only'
                   : payment < min
-                    ? 'Add ' + fmt(min - payment) + ' to ' + verb.toLowerCase()
-                    : 'Only ' + fmt(max) + ' available'}
+                    ? es
+                      ? 'Añade ' + fmt(min - payment)
+                      : 'Add ' + fmt(min - payment) + ' to ' + verb.toLowerCase()
+                    : es
+                      ? 'Máx. ' + fmt(max)
+                      : 'Only ' + fmt(max) + ' available'}
               </b>
             )
           ) : !canRaise ? (
             <b>
               {call === p.stack
-                ? 'Calling uses your full stack'
+                ? es
+                  ? 'Igualar con todo'
+                  : 'Calling uses your full stack'
                 : g.players.every((other) => other === p || other.fold || !other.stack)
-                  ? 'Everyone else is all in'
-                  : 'Short all-in · Call or fold'}
+                  ? es
+                    ? 'Los demás van con todo'
+                    : 'Everyone else is all in'
+                  : g.rules?.mode === 'limit' && g.price >= 4 * g.increment
+                    ? 'Round limit reached'
+                    : 'Short all-in · Call or fold'}
             </b>
           ) : p.bet > 0 ? (
-            <span>{fmt(p.bet)} already in</span>
+            <span>
+              {fmt(p.bet)} {es ? 'en juego' : 'already in'}
+            </span>
           ) : null}
         </div>
         {canRaise && (
@@ -664,21 +734,27 @@ function Controls({ t, open, amount, setAmount }) {
             ))}
           </div>
         )}
-        {canRaise && (
-          <button
-            className="side all"
-            aria-label="All in"
-            title={guardAllIn ? 'Prepare an all-in bet' : 'Commit your entire stack immediately'}
-            aria-description={
-              guardAllIn
-                ? 'Prepare an all-in bet before confirmation'
-                : 'Immediately commits your entire stack'
-            }
-            onClick={() => allIn()}
-          >
-            <Zap fill="currentColor" />
-            <span>All in</span>
+        {canRaise && capped ? (
+          <button className="side all" onClick={() => adjust(max)}>
+            {g.rules.mode === 'limit' ? 'Limit' : 'Pot'}
           </button>
+        ) : (
+          canRaise && (
+            <button
+              className="side all"
+              aria-label={caption('All in')}
+              title={guardAllIn ? 'Prepare an all-in bet' : 'Commit your entire stack immediately'}
+              aria-description={
+                guardAllIn
+                  ? 'Prepare an all-in bet before confirmation'
+                  : 'Immediately commits your entire stack'
+              }
+              onClick={() => allIn()}
+            >
+              <Zap fill="currentColor" />
+              <span>{caption('All in')}</span>
+            </button>
+          )
         )}
       </div>
       {editing ? (
@@ -697,7 +773,7 @@ function Controls({ t, open, amount, setAmount }) {
               type="button"
               aria-label={minOnly ? 'Set minimum payment to ' + fmt(n) : label}
               aria-pressed={payment === n}
-              title={label + ' · Pay ' + fmt(n) + (n === max ? ' (all in)' : '')}
+              title={label + ' · Pay ' + fmt(n) + (n === p.stack ? ' (all in)' : '')}
               onClick={() => {
                 adjust(n, label === 'Min')
                 sound('select')
@@ -706,17 +782,33 @@ function Controls({ t, open, amount, setAmount }) {
               {minOnly && fmt(n).length <= 9 ? (payment === n ? 'Min ' : 'Set to ') + fmt(n) : label}
             </button>
           ))}
-          <div className="swipe" aria-hidden="true" {...rack(null)} data-disabled="false">
-            <ChevronsUp size={15} />
-            {minOnly ? 'Swipe all in' : 'All in'}
-          </div>
+          {!capped && (
+            <div className="swipe" aria-hidden="true" {...rack(null)} data-disabled="false">
+              <ChevronsUp size={15} />
+              {es ? 'Todo' : minOnly ? 'Swipe all in' : 'All in'}
+            </div>
+          )}
+        </div>
+      ) : canRaise && capped ? (
+        <div className="swipe capHint">
+          {g.rules.mode === 'limit' ? 'Fixed payment' : 'Pot limit'} · {fmt(max)}
         </div>
       ) : canRaise ? (
         <div className="swipe" aria-hidden="true" {...rack(null)}>
           <ChevronsUp size={16} />
           <span>
-            <span className="up">Swipe up</span>
-            <span className="left">Swipe left</span> {guardAllIn ? 'to prepare all in' : 'for all in'}
+            {es ? (
+              guardAllIn ? (
+                'Desliza para preparar todo'
+              ) : (
+                'Desliza para ir con todo'
+              )
+            ) : (
+              <>
+                <span className="up">Swipe up</span>
+                <span className="left">Swipe left</span> {guardAllIn ? 'to prepare all in' : 'for all in'}
+              </>
+            )}
           </span>
         </div>
       ) : null}
@@ -731,11 +823,11 @@ function Controls({ t, open, amount, setAmount }) {
               <Minus />
             </button>
             <label>
-              You pay
+              {es ? 'Pagas' : 'You pay'}
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="You pay"
+                aria-label={es ? 'Pagas' : 'You pay'}
                 aria-invalid={!valid}
                 style={{ '--digits': Math.max(1, String(amount).length) }}
                 value={amount}
@@ -759,33 +851,33 @@ function Controls({ t, open, amount, setAmount }) {
             className="primary"
             disabled={!valid}
             onCommit={submit}
-            label={totalVerb + (totalVerb === 'Raise' ? ' · pay ' : ' ') + totalAmount}
+            label={caption(totalVerb) + ' ' + totalAmount}
             amount={totalAmount}
           >
             <ChevronsUp />
-            {totalVerb === 'Raise' ? 'Raise · pay' : totalVerb}
+            {caption(totalVerb)}
           </Hold>
         </div>
       ) : (
         <div className={canRaise ? 'actions' : 'actions twoChoices'}>
-          <Hold className="fold" label="Fold" onCommit={() => act({ type: 'fold' })}>
+          <Hold className="fold" label={caption('Fold')} onCommit={() => act({ type: 'fold' })}>
             <X />
-            Fold
+            {caption('Fold')}
           </Hold>
           <Hold
             className={'call' + (call === p.stack ? ' lastCall' : '')}
             amount={call ? fmt(call) : null}
-            label={call === p.stack ? 'Call all-in ' + fmt(call) : call ? 'Call ' + fmt(call) : 'Check'}
+            label={callName + (call ? ' ' + fmt(call) : '')}
             onCommit={() => act({ type: 'match' })}
           >
             <Check />
-            {call === p.stack ? 'Call all-in' : call ? 'Call' : 'Check'}
+            {callName}
           </Hold>
           {canRaise && (
             <Hold
               className="primary"
               amount={actionAmount(min)}
-              label={actionName(min) + (actionName(min) === 'Raise' ? ' · pay ' : ' ') + actionAmount(min)}
+              label={caption(actionName(min)) + ' ' + actionAmount(min)}
               onTap={() => {
                 adjust(min, true)
                 sound('select')
@@ -793,7 +885,7 @@ function Controls({ t, open, amount, setAmount }) {
               onCommit={submit}
             >
               <ChevronsUp />
-              {actionName(min) === 'Raise' ? 'Raise · pay' : actionName(min)}
+              {caption(actionName(min))}
             </Hold>
           )}
         </div>

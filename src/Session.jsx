@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { archiveList, backup, importBackup } from './vault'
 import { build } from './offline'
-import { format as fmt, move, sum, streets, funded, levelDue, levels } from './game'
+import { format as fmt, move, sum, streets, funded, levelDue, levels, handLevels, modes } from './game'
 import { Hold, PlaySettings } from './Gestures'
 import { sound } from './sound'
 const date = (n) =>
@@ -60,7 +60,8 @@ function Preview({ g }) {
   return (
     <div className="detailBox">
       <small>
-        Hand #{g.hand} · {g.phase === 'betting' ? streets[g.street] : g.phase}
+        {modes[g.rules?.mode || 'holdem']} · Hand #{g.hand} ·{' '}
+        {g.phase === 'betting' ? streets[g.street] : g.phase}
       </small>
       <b>
         {g.players.length} players · {fmt(sum(g.players, 'stack') + sum(g.players, 'paid'))} chips
@@ -154,6 +155,18 @@ export function Vault({ t }) {
         </button>
       )}
       {error && <p role="alert">{error}</p>}
+      {!!items.length && (
+        <details className="clubFold">
+          <summary>Games played on this device</summary>
+          <p>Counts reflect archived sessions. Restored copies count separately.</p>
+          {Object.entries(modes).map(([id, name]) => (
+            <div className="splitLine" key={id}>
+              {name}
+              <b>{items.filter((a) => (a.game.rules?.mode || 'holdem') === id).length}</b>
+            </div>
+          ))}
+        </details>
+      )}
       <div className="roomLabel">Archives · {items.length}</div>
       {items.length ? (
         <input
@@ -389,8 +402,13 @@ export function Host({ t }) {
                 {g.players.map(
                   (p, i) =>
                     !p.left && (
-                      <option value={i} key={i}>
+                      <option
+                        value={i}
+                        key={i}
+                        disabled={!!g.rules?.rebuys && (p.rebuys || 0) >= g.rules.rebuys}
+                      >
                         {p.name}
+                        {!!g.rules?.rebuys && ' · ' + (p.rebuys || 0) + '/' + g.rules.rebuys}
                       </option>
                     ),
                 )}
@@ -475,7 +493,7 @@ export function Replay({ game, t }) {
       {row && (
         <>
           <div className="roomLabel">
-            {streets[row.street]} · {n + 1} / {rows.length}
+            {game.phase === 'counter' ? 'Pot ' + row.hand : streets[row.street]} · {n + 1} / {rows.length}
           </div>
           <b>{row.text}</b>
           <input
@@ -571,6 +589,13 @@ export function LevelTime({ clock }) {
   }, [])
   const seconds = Math.max(0, Math.ceil((clock.paused ?? clock.deadline - now) / 1000))
   if (levelDue(clock, now)) return <>Next ↑</>
+  if (clock.hands)
+    return (
+      <>
+        {clock.paused != null ? 'Ⅱ ' : ''}
+        {clock.left} left
+      </>
+    )
   return (
     <>
       {clock.paused != null ? 'Ⅱ ' : ''}
@@ -584,8 +609,10 @@ export function ClockPanel({ t }) {
     <>
       <div className="detailBox">
         <small>
-          {clock ? 'Level ' + clock.level + ' · ' + clock.minutes + ' min' : 'Fixed blinds'} · {fmt(small)} /{' '}
-          {fmt(big)}
+          {clock
+            ? 'Level ' + clock.level + ' · ' + (clock.hands ? clock.hands + ' hands' : clock.minutes + ' min')
+            : 'Fixed blinds'}{' '}
+          · {fmt(small)} / {fmt(big)}
         </small>
         {clock && (
           <>
@@ -619,6 +646,17 @@ export function ClockPanel({ t }) {
         {levels.map((n) => (
           <button key={n} onClick={() => t.act({ type: 'clock', minutes: n })}>
             {n}m
+          </button>
+        ))}
+      </div>
+      <p>
+        Or count hands. The current hand counts when started during play. The countdown shows deals left
+        before blinds rise.
+      </p>
+      <div className="soundBoard">
+        {handLevels.map((n) => (
+          <button key={n} onClick={() => t.act({ type: 'clock', hands: n })}>
+            {n}
           </button>
         ))}
       </div>
