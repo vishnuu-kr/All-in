@@ -1,0 +1,290 @@
+/* Cool cloth above the pot, soft reflected light at the rail. */
+#root .app[data-contrast='false'],
+#root .shell[data-contrast='false'] .lobby {
+  background:
+    radial-gradient(ellipse 94% 46% at 48% -4%, #192234, transparent),
+    radial-gradient(ellipse 60% 23% at 50% 81%, #a7683010, transparent),
+    linear-gradient(#080b11, #030407 51%, #060609);
+}
+#root .app header .info {
+  color: #dce1eb;
+}
+#root .app .arena .pool {
+  background:
+    radial-gradient(ellipse 27% 18% at 50% 64%, #edc68433, transparent),
+    radial-gradient(ellipse 46% 48% at 50% 56%, #6351393b, #16213824 67%, transparent);
+}
+#root .app .arena .pool:before {
+  background:
+    radial-gradient(ellipse 37% 26% at 50% 18%, #ffdc9b29, transparent),
+    radial-gradient(ellipse 55% 68% at top, #667fb62d, transparent);
+  mask-image: linear-gradient(transparent, black 14%);
+}
+#root .app:not([data-motion]) .arena .pool:after {
+  opacity: 0.11;
+}
+#root .app .arena .tableMirror {
+  opacity: 0.24;
+}
+#root .app .arena .reverse {
+  border-color: #b4cfff85;
+  box-shadow:
+    inset 0 1px #ffffff42,
+    0 2px 2px #0008,
+    0 6px 12px #02030c80;
+}
+#root .app .arena .reverse:before {
+  opacity: 0.79;
+  filter: saturate(0.9) brightness(1.08);
+}
+#root .app .arena .reverse:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: linear-gradient(125deg, #e6f4ff33, transparent 43%, #091a3538);
+}
+#root .app .seat:not(.front) .profile {
+  background: linear-gradient(160deg, #313645, #191c26 68%);
+  box-shadow:
+    inset 0 1px #e1edff19,
+    0 5px 10px #0006;
+}
+#root .app .front .profile:before {
+  background:
+    radial-gradient(circle at 44% 8%, #ffe7b45e, transparent 72%),
+    linear-gradient(138deg, #5e452a, #1a1616 59%, #332516);
+  box-shadow:
+    inset 0 1px 1px #ffecbd,
+    inset 0 -1px #e7b56399,
+    0 0 0 2px #161317,
+    0 2px 16px #d38a2324;
+}
+#root .app .front .profile:after {
+  width: calc(var(--hero) * 1.31);
+  background: conic-gradient(from 210deg, #8c653b, #f7d39a, #ffeac8, #996d40, #ffce7d, #8c653b);
+  mask-image:
+    radial-gradient(closest-side, transparent 91%, black 92% 94%, transparent 96%),
+    repeating-conic-gradient(black 0 1.5deg, transparent 1.5deg 6deg);
+  mask-composite: intersect;
+}
+#root .app .backs:has(i:nth-child(4)) i {
+  display: block;
+  transform: rotate(-18deg) translateY(10%);
+  transform-origin: center bottom;
+}
+#root .app .backs:has(i:nth-child(4)) i + i {
+  margin-left: calc(var(--sh) * -0.42);
+  transform: rotate(-6deg);
+}
+#root .app .backs:has(i:nth-child(4)) i:nth-child(3) {
+  transform: rotate(6deg);
+}
+#root .app .backs:has(i:nth-child(4)) i:nth-child(4) {
+  transform: rotate(18deg) translateY(10%);
+}
+#root .app .front .backs:has(i:nth-child(4)) i + i {
+  margin-left: calc(var(--hero) * -0.53);
+}
+#root .chips .liveToken .clay:after {
+  background:
+    linear-gradient(180deg, transparent 68%, #190b051e 85%, #10060088 99%),
+    linear-gradient(
+      100deg,
+      #02031266,
+      transparent 15%,
+      #fff5d615 25%,
+      transparent 42% 74%,
+      #12090030 94%,
+      #fff3
+    );
+}
+#root .chips .liveToken .clay:last-of-type:after {
+  background:
+    linear-gradient(130deg, #fffbeb59, transparent 31% 60%, #100e240a 75%, #fdfaff44),
+    linear-gradient(180deg, transparent 76%, #140b0059);
+  box-shadow: inset 0 1px #fff9db70;
+}
+#root .app .actions .hold.fold {
+  background: linear-gradient(150deg, #342a30, #221b21 78%);
+  color: #ffb6b2;
+}
+#root .app .actions:not(.twoChoices) .hold.call {
+  background: linear-gradient(162deg, #fff, #f6f6f5 55%, #d4d6dd);
+}
+#root .app .actions .hold.primary,
+#root .app .twoChoices .hold.call,
+#root .sheet footer .primary {
+  background: linear-gradient(160deg, #fff5db 0%, #ffdfa3 49%, #eab364 96%);
+}
+#root .sheet {
+  background: radial-gradient(ellipse 115% 340px at top left, #242b39, transparent), #111319;
+  border-color: #dbe5ff26;
+  box-shadow:
+    inset 0 1px #ffffff0a,
+    0 22px 50px #0006;
+}
+#root .sheet footer {
+  background: #111319;
+}
+#root .sheet .tableMenu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+#root .sheet .quickTools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+#root .sheet .quickTools .row.pick {
+  min-height: 62px;
+  height: auto;
+  margin: 0;
+  padding: 10px 12px;
+  background: linear-gradient(138deg, #323747, #1b1e28 93%);
+  border: 1px solid #dae6ff18;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px #ffffff0b,
+    0 4px 8px #0002;
+  font-size: 14px;
+  line-height: 1.24;
+  gap: 10px;
+}
+#root .sheet .quickTools .row.pick svg:first-child {
+  flex: none;
+}
+#root .sheet .quickTools .row.pick .push {
+  display: none;
+}
+#root .sheet .quickTools .row.pick:only-child {
+  grid-column: 1/-1;
+}
+#root .sheet .menuGroup {
+  border: 1px solid #ffffff12;
+  background: #ffffff06;
+  border-radius: 17px;
+  padding: 0 13px;
+}
+#root .sheet .menuGroup :is(.pref, .row.pick) {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  min-height: 48px;
+  padding: 6px 0;
+  background: none;
+  font-size: 15px;
+}
+#root .sheet .menuGroup button + button {
+  border-top: 1px solid #ffffff10;
+}
+#root .sheet .menuGroup .push {
+  color: #9da4af;
+}
+#root .sheet .tableMenu p {
+  text-align: center;
+  margin: 4px 0;
+}
+#root .sheet .playerRow {
+  scroll-margin-block: 74px;
+  padding-inline: 8px;
+  gap: 9px;
+}
+#root .sheet .playerRow[data-acting='true'] {
+  border: 1px solid #e9bc735c;
+  background: linear-gradient(100deg, #e9bd7424, #c7903610);
+  border-radius: 16px;
+}
+#root .sheet .playerRow .seatRole:not(:empty) {
+  display: inline-block;
+  font-size: 10px;
+  border: 1px solid #ffffff27;
+  border-radius: 9px;
+  line-height: 16px;
+  padding: 0 5px;
+  background: #ffffff0e;
+  color: #e5e8ef;
+  vertical-align: 2px;
+}
+#root .sheet :is(details.lineups, details.hostTools):not(.chipEditor) {
+  border: 1px solid #c8d4fd18;
+  border-radius: 18px;
+  background: #ffffff04;
+  padding: 0 12px;
+}
+#root .sheet :is(details.lineups, details.hostTools):not(.chipEditor) > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  list-style: none;
+  padding: 10px 3px;
+}
+#root .sheet :is(.lineups, .hostTools) > summary::-webkit-details-marker {
+  display: none;
+}
+#root .sheet :is(.lineups, .hostTools) > summary:after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid #d4d7e2;
+  border-bottom: 1.5px solid #d4d7e2;
+  transform: rotate(45deg);
+  margin: 0 5px 3px 8px;
+}
+#root .sheet :is(.lineups, .hostTools)[open] > summary:after {
+  transform: rotate(225deg);
+  margin-top: 6px;
+}
+#root .lobby .surfaceBox {
+  border-color: #dce6ff1f;
+  background: linear-gradient(150deg, #202532, #12141c 70%);
+  box-shadow:
+    inset 0 1px #ffffff08,
+    0 8px 30px #0003;
+}
+#root .lobby .tabs {
+  background: linear-gradient(150deg, #232633f5, #14161efc);
+  border-color: #dee4ff23;
+}
+#root .lobby .rankRow i {
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root [data-instant='false'] .tableMenu button {
+    transition:
+      transform 0.15s ease,
+      color 0.15s ease;
+  }
+  #root [data-instant='false'] .tableMenu button:active {
+    transform: scale(0.967);
+    color: var(--gold);
+  }
+  #root [data-instant='false'] .lobby .rankRow i {
+    animation: extendBalance 0.48s cubic-bezier(0.2, 0.72, 0.26, 1) both;
+  }
+}
+@keyframes extendBalance {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* At small phone heights leave room for names and posted blinds before decoration. */
+@media (orientation: portrait) and (max-height: 640px) {
+  #root .app .arena .seat:not(.front) .backs {
+    display: none;
+  }
+  #root .app .arena .seat:not(.front) .profile {
+    min-height: 28px;
+  }
+  #root .app .arena .seat:not(.front) .profile .face {
+    max-width: 22px;
+  }
+  #root .app .arena .seat:not(.front) .profile .badge {
+    font-size: 8px;
+    min-width: 15px;
+    height: 15px;
+    left: -2px;
+  }
+}

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Coins,
 } from 'lucide-react'
-import { format as fmt, modes, streets, sum, handLevels, levels, anteSize, canMuck } from './game'
+import { format as fmt, modes, streets, sum, handLevels, levels, anteSize, canMuck, potShares } from './game'
 import { sound } from './sound'
 import { Chip } from './Table'
 import { LevelTime } from './Session'
@@ -21,9 +21,9 @@ import { chipText, wholeChips } from './stakes'
 const descriptions = {
   holdem: 'Two private cards. Play any five of seven. Raise up to your whole stack.',
   omaha:
-    'Four private cards. Use exactly two with three from the board. Pay up to the call plus the pot after calling.',
+    'Four private cards. Use exactly two with three from the board. Pay up to the call plus the pot after calling. Before the flop, count both blinds in full for bet sizing.',
   limit:
-    'Two private cards. Bet one big blind pre-flop and on the flop, two on the turn and river. Four units maximum per round.',
+    'Two private cards. Bet one big blind pre-flop and on the flop, two on the turn and river. Four units maximum per round. Short all-ins must add up to a full unit to reopen raising.',
   short:
     '36 cards, six through ace. A flush beats a full house. Straights beat trips. A-6-7-8-9 is low. Two blinds.',
   counter:
@@ -68,7 +68,11 @@ export function RulesForm({ config, set, big, draw }) {
             type="button"
             aria-pressed={mode === id}
             onClick={() => {
-              set(id === 'counter' ? { mode: id } : { ...config, mode: id, straddle: false })
+              set(
+                id === 'counter'
+                  ? { mode: id }
+                  : { ...config, mode: id, straddle: ['holdem', 'short'].includes(id) && !!config.straddle },
+              )
               sound('flip')
             }}
           >
@@ -126,7 +130,13 @@ export function RulesForm({ config, set, big, draw }) {
               ...handLevels.map((n) => ['h' + n, n + ' hands']),
               ...levels.map((n) => [n, n + ' minutes']),
             ]}
-            choose={(v) => update({ hands: v.startsWith('h') ? +v.slice(1) : 0, minutes: +v || 0 })}
+            choose={(v) =>
+              update({
+                hands: v.startsWith('h') ? +v.slice(1) : 0,
+                minutes: +v || 0,
+                breakEvery: v === '0' ? 0 : config.breakEvery,
+              })
+            }
           />
           {!!(config.hands || config.minutes) && (
             <Selector
@@ -166,10 +176,10 @@ export function RulesForm({ config, set, big, draw }) {
     </details>
   )
 }
-export function ShowdownTools({ t }) {
+export function ShowdownTools({ t, reset }) {
   const g = t.game
   return (
-    <details className="clubFold" open={g.twice || undefined}>
+    <details className="clubFold">
       <summary>
         <Layers size={17} />
         {g.twice ? 'Two boards' : g.street < 3 ? 'Run twice or muck' : 'Muck a hand'}
@@ -180,18 +190,32 @@ export function ShowdownTools({ t }) {
             With everyone’s agreement, deal the remaining cards twice. Each pot splits across boards. The
             first gets any odd chip.
           </p>
-          <button className="clubLine" aria-pressed={!!g.twice} onClick={() => t.act({ type: 'twice' })}>
+          <button
+            className="clubLine"
+            aria-pressed={!!g.twice}
+            onClick={() => {
+              reset()
+              t.act({ type: 'twice' })
+            }}
+          >
             {g.twice ? 'Return to one board' : 'Run twice'}
           </button>
         </>
       )}
       <p>
-        Mucking gives up every claim to the pot. Changes here clear card entry and picks. Undo from the table
-        to restore them.
+        Mucking removes that hand from every pot. Other players’ cards stay in place. Recheck your winner
+        picks after a change.
       </p>
       {g.players.map((p, i) =>
         canMuck(g, i) ? (
-          <button className="clubLine" key={i} onClick={() => t.act({ type: 'muck', i })}>
+          <button
+            className="clubLine"
+            key={i}
+            onClick={() => {
+              reset()
+              t.act({ type: 'muck', i })
+            }}
+          >
             Muck {p.name}
             <ChevronRight size={16} />
           </button>
@@ -476,6 +500,12 @@ export function Counter({ t }) {
     [amount, write] = useState(''),
     [ids, choose] = useState([])
   const p = g.players[seat]
+  const valid = wholeChips(amount) && +amount > 0 && +amount <= p.stack
+  const shares = potShares(g, { amount: total }, ids)
+  useEffect(() => {
+    choose([])
+    write('')
+  }, [g.hand, g.log.length])
   const last = g.lastResult && !total ? g.lastResult : g.log.at(-1).text
   return (
     <section className="counterPage">
@@ -523,6 +553,7 @@ export function Counter({ t }) {
         </div>
         <div className="duoButtons">
           <input
+            aria-invalid={!!amount && !valid}
             aria-label="Contribution"
             placeholder="Amount"
             inputMode="numeric"
@@ -532,7 +563,7 @@ export function Counter({ t }) {
           />
           <button
             className="primary"
-            disabled={!wholeChips(amount) || !+amount || +amount > p.stack}
+            disabled={!valid}
             onClick={() => {
               t.act({ type: 'put', i: seat, amount: +amount })
               write('')
@@ -541,6 +572,13 @@ export function Counter({ t }) {
             Put in {amount && wholeChips(amount) && fmt(+amount)}
           </button>
         </div>
+        {amount && !valid && (
+          <p role="alert">
+            {wholeChips(amount) && +amount > p.stack
+              ? 'Available · ' + fmt(p.stack)
+              : 'Enter a positive whole amount.'}
+          </p>
+        )}
         <div className="duoButtons">
           <button disabled={!t.canUndo} onClick={t.undo}>
             <Undo2 size={16} />
@@ -553,20 +591,26 @@ export function Counter({ t }) {
         {total > 0 && (
           <details className="clubFold">
             <summary>Award or split pot</summary>
+            <p>Choose one or more players to share {fmt(total)}.</p>
             {g.players.map((player, i) => (
               <button
                 className="clubLine"
                 key={i}
+                disabled={!ids.includes(i) && ids.length >= total}
                 aria-pressed={ids.includes(i)}
                 onClick={() => choose(ids.includes(i) ? ids.filter((n) => n !== i) : [...ids, i])}
               >
                 {player.name}
-                {ids.includes(i) && <Check size={16} />}
+                {ids.includes(i) && (
+                  <b className="mint">
+                    +{fmt(shares.find((x) => x.i === i).amount)} <Check size={16} />
+                  </b>
+                )}
               </button>
             ))}
             <button
               className="primary wide"
-              disabled={!ids.length}
+              disabled={!ids.length || ids.length > total}
               onClick={() => {
                 t.act({ type: 'collect', ids })
                 choose([])

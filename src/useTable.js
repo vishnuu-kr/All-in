@@ -253,7 +253,7 @@ export function useTable(notify, hide, instant = false) {
           at: Date.now(),
         })
       save(next, [...past.slice(-24), snapshot(game)], [], effect)
-      sound(cue)
+      sound(cue === 'raise' && arrivals.length === 1 && action.origins ? 'toss' : cue)
     } catch (e) {
       notify(e.message)
     }

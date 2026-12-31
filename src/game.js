@@ -1,10 +1,11 @@
-import { resolveGameCards } from './hands.js'
+import { resolveGameCards, carryCards } from './hands.js'
 export const streets = ['Pre-flop', 'Flop', 'Turn', 'River']
 const formats = new Map(['en-US', 'en-IN', 'de-DE', 'fr-FR'].map((key) => [key, new Intl.NumberFormat(key)]))
 let numbers = formats.get('en-US')
 export function setLocale(locale) {
   numbers = formats.get(locale) || formats.get('en-US')
 }
+export const currentLocale = () => numbers.resolvedOptions().locale
 export const format = (n) => (typeof n === 'number' ? numbers.format(n) : String(n))
 export const modes = {
   holdem: 'No-limit Hold’em',
@@ -15,7 +16,12 @@ export const modes = {
 }
 export function validateRules(r = {}) {
   requireThat(
-    Object.hasOwn(modes, r.mode ?? 'holdem') &&
+    typeof r === 'object' &&
+      r !== null &&
+      !Array.isArray(r) &&
+      (r.mode == null || typeof r.mode === 'string') &&
+      Object.hasOwn(modes, r.mode ?? 'holdem') &&
+      (r.straddle == null || typeof r.straddle === 'boolean') &&
       ['none', 'each', 'bb'].includes(r.ante ?? 'none') &&
       [0, 1, 2, 3, 5].includes(r.breakEvery ?? 0) &&
       [0, 1, 2, 3].includes(r.rebuys ?? 0) &&
@@ -98,6 +104,9 @@ export function createGame({
     'Give each player a different name.',
   )
   requireThat(Number.isInteger(dealer) && players[dealer])
+  if (rules.mode === 'counter') {
+    hands = minutes = 0
+  }
   return deal({
     rules: { ...rules },
     ...(handLevels.includes(hands)
@@ -227,12 +236,19 @@ function deal(g) {
   return advance(g, g.straddler ?? g.bb)
 }
 
+// A short blind still counts in full for PLO sizing before the flop (TDA 56B).
+// The missing chips never enter the ledger, pot display or payouts.
+export function sizingPot(g) {
+  const paid = sum(g.players, 'paid')
+  if (g.rules?.mode !== 'omaha' || g.street !== 0) return paid
+  return paid + Math.max(0, g.small - g.players[g.sb].bet) + Math.max(0, g.big - g.players[g.bb].bet)
+}
 export function options(g) {
   if (g.phase !== 'betting') return {}
   const p = g.players[g.turn]
   let max = p.bet + p.stack
   const call = Math.min(g.price - p.bet, p.stack)
-  if (g.rules?.mode === 'omaha') max = Math.min(max, p.bet + call + sum(g.players, 'paid') + call)
+  if (g.rules?.mode === 'omaha') max = Math.min(max, p.bet + call + sizingPot(g) + call)
   if (g.rules?.mode === 'limit') max = Math.min(max, g.price + g.increment, g.increment * 4)
   const reopened = p.acted === null || g.price - p.acted >= g.increment
   const canRaise = reopened && max > g.price && g.players.some((other, i) => i !== g.turn && active(other))
@@ -401,7 +417,7 @@ export function move(state, action) {
       total = sum(ps, 'paid')
     if (type === 'put') {
       requireThat(
-        Number.isInteger(action.i) && p && validAmount(amount) && amount <= p.stack,
+        Number.isInteger(action.i) && p && Number.isSafeInteger(amount) && amount > 0 && amount <= p.stack,
         'Check your stack.',
       )
       pay(p, amount)
@@ -418,6 +434,7 @@ export function move(state, action) {
             new Set(ids).size === ids.length &&
             ids.every((i) => Number.isInteger(i) && ps[i]),
         )
+        requireThat(ids.length <= total, 'Choose at most one recipient per chip.')
         for (const { i, amount } of potShares(g, { amount: total }, ids)) {
           ps[i].stack += amount
           ps[i].handsWon++
@@ -448,8 +465,8 @@ export function move(state, action) {
       ps[action.i].mucked = true
       log(g, ps[action.i].name + ' mucks')
     }
-    delete g.draftCards
     g.pots = showdownPots(g)
+    if (state.draftCards) g.draftCards = carryCards(state, g)
     return g
   }
   if (type === 'break') {
@@ -472,8 +489,13 @@ export function move(state, action) {
       }
     } else {
       requireThat(c)
-      if (action.advance) c.queued = true
-      else if ('paused' in c) {
+      if (action.cancelAdvance) {
+        requireThat(c.queued)
+        delete c.queued
+      } else if (action.advance) {
+        requireThat(validAmount(g.big * 2), 'Maximum blind reached.')
+        c.queued = true
+      } else if ('paused' in c) {
         if (!c.hands) c.deadline = Date.now() + c.paused
         delete c.paused
       } else c.paused = c.hands ? 0 : Math.max(0, c.deadline - Date.now())
@@ -482,13 +504,15 @@ export function move(state, action) {
       g,
       !g.clock
         ? 'Clock stopped'
-        : action.advance
-          ? 'Blinds double next hand'
-          : g.clock.paused != null
-            ? 'Clock paused'
-            : g.clock.hands
-              ? 'Level every ' + g.clock.hands + ' hands'
-              : 'Clock running · ' + g.clock.minutes + ' min levels',
+        : action.cancelAdvance
+          ? 'Manual level increase cancelled'
+          : action.advance
+            ? 'Blinds double next hand'
+            : g.clock.paused != null
+              ? 'Clock paused'
+              : g.clock.hands
+                ? 'Level every ' + g.clock.hands + ' hands'
+                : 'Clock running · ' + g.clock.minutes + ' min levels',
     )
     return g
   }
@@ -537,6 +561,7 @@ export function move(state, action) {
     g.pots = []
     g.wins = []
     delete g.refund
+    delete g.twice
     delete g.draftCards
     delete g.pile
     log(g, 'Misdeal · hand voided, all contributions returned')

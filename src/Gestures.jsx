@@ -242,33 +242,46 @@ function follow(g, dx, dy, progress) {
     const arc = g.all ? Math.abs(i - 2) * 7 - 10 : 0
     const x = clamp(source.x + (aim + spread * g.dir - source.x) * near, innerWidth, size)
     const y = clamp(source.y + (height + arc - source.y) * near, innerHeight, size)
-    const angle = g.all ? (i - 2) * 6 : Math.max(-26, Math.min(26, dx * 0.25)) + progress * 12
-    img.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle + (g.dir === -1 ? 180 : 0)}deg)`
+    const speed = g.simple ? 0 : Math.min(1, Math.hypot(g.vx, g.vy) / 1.6)
+    const angle = g.all
+      ? (i - 2) * (3 + progress * 3)
+      : Math.max(-26, Math.min(26, dx * g.dir * 0.17 + g.vx * 9)) + progress * 10
+    const tilt = g.simple ? 0 : near * (g.all ? 4 : 8) + speed * 6
+    img.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle + (g.dir === -1 ? 180 : 0)}deg) perspective(400px) rotateX(${tilt}deg)`
     const heightOffset = g.all ? (0.21 - (+img.dataset.height - 1) * 0.0635) * size : 0
-    g.origins[i] = { x, y: y + heightOffset * g.dir, size, angle }
+    g.origins[i] = { x, y: y + heightOffset * g.dir, size, angle, tilt, vx: g.vx, vy: g.vy }
   }
 }
 function putBack(g, released) {
-  for (const { img, source } of g.carried || []) {
+  for (const { img, source, i } of g.carried || []) {
     if (released || document.hidden || g.simple || !img.animate) {
       img.remove()
       continue
     }
+    const at = g.origins?.[i]
+    const rotation = g.dir === -1 ? 180 : 0
     const anim = img.animate(
       [
         { transform: img.style.transform },
         {
-          transform: `translate3d(${source.x}px,${source.y}px,0) translate(-50%,-50%) scale(.87)`,
+          transform: `translate3d(${source.x}px,${source.y}px,0) translate(-50%,-50%) rotate(${rotation}deg) perspective(400px) rotateX(0deg) scale(.94)`,
           opacity: 0,
         },
       ],
-      { duration: 205, easing: 'cubic-bezier(.23,.7,.24,1)', fill: 'both' },
+      {
+        duration: Math.min(
+          315,
+          170 + Math.hypot((at?.x ?? source.x) - source.x, (at?.y ?? source.y) - source.y) * 0.36,
+        ),
+        easing: 'cubic-bezier(.18,.73,.22,1)',
+        fill: 'both',
+      },
     )
     anim.oncancel = anim.onfinish = () => img.remove()
   }
 }
 export function useRack({ preview, drop, add, allIn, busy }) {
-  const { guardAllIn: protect, twoTap } = React.useContext(PlaySettings)
+  const { guardAllIn: protect, twoTap, es } = React.useContext(PlaySettings)
   const guardAllIn = protect || twoTap
   const current = useRef()
   const latest = useRef()
@@ -288,13 +301,15 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     const allowed =
       commit && !document.hidden && !latest.current.busy && !document.querySelector('dialog[open]')
     const complete = allowed && g.ready
-    putBack(g, complete)
     if (g.halo) {
       if (complete) {
-        buzz(g.all ? 24 : 10)
-        if (g.all) latest.current.allIn(g.origins)
-        else latest.current.drop(g.i, g.origins)
-      } else if (allowed) sound('press')
+        const paid = g.all ? latest.current.allIn(g.origins) : latest.current.drop(g.i, g.origins)
+        buzz(paid ? (g.all ? 24 : 10) : 6)
+        putBack(g, !!paid)
+      } else {
+        putBack(g, false)
+        if (allowed) sound('press')
+      }
     } else if (allowed && !g.repeating) {
       if (!g.all) latest.current.add(g.el, g.i)
       else if (!reduced())
@@ -328,6 +343,11 @@ export function useRack({ preview, drop, add, allIn, busy }) {
       simple: reduced() || app.dataset.instant === 'true',
       tolerance: e.pointerType === 'touch' ? 12 : 9,
       id: e.pointerId,
+      vx: 0,
+      vy: 0,
+      last: e.timeStamp,
+      px: e.clientX,
+      py: e.clientY,
       el,
       i,
       app,
@@ -355,6 +375,21 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     }
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y
+    // Follow the finger exactly. Filter its speed only for tilt and the release arc.
+    const dt = e.timeStamp - g.last
+    if (dt > 0) {
+      const mix = 1 - Math.exp(-dt / 40)
+      for (const [axis, delta] of [
+        ['vx', e.clientX - g.px],
+        ['vy', e.clientY - g.py],
+      ]) {
+        const speed = Math.max(-2, Math.min(2, (g.dir * delta) / Math.max(6, dt)))
+        g[axis] += mix * (speed - g[axis])
+      }
+      g.px = e.clientX
+      g.py = e.clientY
+      g.last = e.timeStamp
+    }
     if (!g.halo) {
       if (Math.hypot(dx, dy) < g.tolerance) return
       clearTimeout(g.timer)
@@ -426,7 +461,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
       }
       const [title, subtitle] = g.all
         ? [
-            'ALL IN',
+            es ? 'TODO' : 'ALL IN',
             ready
               ? guardAllIn
                 ? 'Release to prepare'
@@ -437,7 +472,18 @@ export function useRack({ preview, drop, add, allIn, busy }) {
           ]
         : latest.current.preview(g.i, ready, g.horizontal)
       g.message.firstChild.textContent = title
-      g.message.lastChild.textContent = g.retreat != null ? 'Release to cancel' : subtitle
+      g.message.lastChild.textContent =
+        g.retreat != null
+          ? es
+            ? 'Suelta para cancelar'
+            : 'Release to cancel'
+          : es && g.all
+            ? ready
+              ? guardAllIn
+                ? 'Suelta para preparar'
+                : 'Suelta para apostar'
+              : 'Desliza hacia el bote'
+            : subtitle
     }
   }
   return (i) => ({

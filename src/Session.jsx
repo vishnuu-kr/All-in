@@ -584,16 +584,18 @@ export function Practice({ prefs }) {
 export function LevelTime({ clock }) {
   const [now, tick] = useState(Date.now)
   useEffect(() => {
+    if (clock.hands || clock.paused != null || clock.queued) return
+    tick(Date.now())
     const timer = setInterval(() => tick(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [clock])
   const seconds = Math.max(0, Math.ceil((clock.paused ?? clock.deadline - now) / 1000))
   if (levelDue(clock, now)) return <>Next ↑</>
   if (clock.hands)
     return (
       <>
         {clock.paused != null ? 'Ⅱ ' : ''}
-        {clock.left} left
+        {clock.left} {clock.left === 1 ? 'hand' : 'hands'}
       </>
     )
   return (
@@ -631,20 +633,24 @@ export function ClockPanel({ t }) {
             {clock.paused != null ? 'Resume' : 'Pause'}
           </button>
           <button
-            disabled={!!clock.queued || big > 499999999}
-            onClick={() => t.act({ type: 'clock', advance: true })}
+            disabled={!clock.queued && big > 499999999}
+            onClick={() => t.act({ type: 'clock', advance: !clock.queued, cancelAdvance: !!clock.queued })}
           >
-            Level up next hand
+            {clock.queued ? 'Cancel increase' : 'Level up next hand'}
           </button>
         </div>
       )}
       <p>
-        The clock doubles blinds on the next deal, never mid-hand. After sleep only one level advances. Choose
-        minutes to start a fresh countdown. Chip shortcuts stay unchanged.
+        When the countdown ends, blinds double on the next deal. Only one level advances at a time. Choosing a
+        duration restarts the countdown.
       </p>
       <div className="soundBoard">
         {levels.map((n) => (
-          <button key={n} onClick={() => t.act({ type: 'clock', minutes: n })}>
+          <button
+            key={n}
+            aria-pressed={clock?.minutes === n}
+            onClick={() => t.act({ type: 'clock', minutes: n })}
+          >
             {n}m
           </button>
         ))}
@@ -655,7 +661,12 @@ export function ClockPanel({ t }) {
       </p>
       <div className="soundBoard">
         {handLevels.map((n) => (
-          <button key={n} onClick={() => t.act({ type: 'clock', hands: n })}>
+          <button
+            key={n}
+            aria-pressed={clock?.hands === n}
+            aria-label={n + ' hands'}
+            onClick={() => t.act({ type: 'clock', hands: n })}
+          >
             {n}
           </button>
         ))}

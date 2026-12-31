@@ -166,9 +166,18 @@ export function sound(type, preview = false) {
   }
   prime()
   if (quiet && context) {
-    const choice = ['all', 'impact', 'win', 'rake', 'raiseLand', 'land', 'fold', 'check', 'deal'].includes(
-      type,
-    )
+    const choice = [
+      'all',
+      'impact',
+      'win',
+      'rake',
+      'raiseLand',
+      'landSingle',
+      'land',
+      'fold',
+      'check',
+      'deal',
+    ].includes(type)
     if (choice || preview || type.startsWith('chip'))
       hit(type === 'fold' ? 2 : 0, 0, 0, 0.16, choice ? 0.86 : 1.18, choice ? 0.22 : 0.1)
     return
@@ -245,6 +254,17 @@ export function sound(type, preview = false) {
       rim(0.018, 0.04, 1.22)
       tap(0, 1.4, 0.3)
       thud(0.037, 1.25, 0.19)
+      break
+    case 'toss':
+      // One chip leaving the fingertips. The flight clock cues its own contact.
+      tap(0, 1.18, 0.21)
+      sweep(0.18, 0.045, 1720)
+      break
+    case 'landSingle':
+      hit(0, 0, 0.178, 0.13, 1.07, 0.35)
+      rim(0.002, 0.032, 1.13)
+      tap(0.045, 1.23, 0.15)
+      tap(0.072, 1.32, 0.065)
       break
     case 'call':
       rim(0.038, 0.025, 1.14)

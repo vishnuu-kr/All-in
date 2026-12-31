@@ -16,7 +16,7 @@ import {
   Users,
   RotateCcw,
 } from 'lucide-react'
-import { format as fmt, options, sum, breakDue } from './game'
+import { format as fmt, options, sum, sizingPot, breakDue } from './game'
 import { potArt, rackArt } from './art'
 import { useMotion } from './motion'
 import { sound, asset } from './sound'
@@ -162,6 +162,8 @@ function Seat({ g, i, n, open, transition, draft }) {
     role = position(g, i),
     win = g.wins.some((w) => w.i === i)
   const acting = g.turn === i
+  const remaining =
+    front && g.phase === 'showdown' ? g.players.filter((player) => !player.fold && !player.mucked).length : 0
   const stack = win && transition ? p.stack - g.wins.find((w) => w.i === i).amount : p.stack
   const due = acting ? Math.min(p.stack, g.price - p.bet) : 0
   const sizing = acting && wholeChips(draft) && +draft <= stack && +draft > 0
@@ -172,43 +174,53 @@ function Seat({ g, i, n, open, transition, draft }) {
       : p.away
         ? 'Away'
         : 'Out'
-    : p.fold
-      ? 'Folded'
-      : win
-        ? 'Winner'
-        : !p.stack && g.phase !== 'done'
-          ? 'All in'
-          : g.phase === 'showdown'
-            ? 'In showdown'
-            : p.bet === 0 && p.action === 'Check'
-              ? 'Check'
-              : p.bet
-                ? fmt(p.bet) + ' in'
-                : ''
+    : p.mucked
+      ? 'Mucked'
+      : p.fold
+        ? 'Folded'
+        : win
+          ? 'Winner'
+          : !p.stack && g.phase !== 'done'
+            ? 'All in'
+            : g.phase === 'showdown'
+              ? 'In showdown'
+              : p.bet === 0 && p.action === 'Check'
+                ? 'Check'
+                : p.bet
+                  ? fmt(p.bet) + ' in'
+                  : ''
   return (
     <button
       className={
-        'seat slot' + n + (front ? ' front' : '') + (p.fold ? ' muted' : '') + (win ? ' winner' : '')
+        'seat slot' +
+        n +
+        (front ? ' front' : '') +
+        (p.fold || p.mucked ? ' muted' : '') +
+        (win ? ' winner' : '')
       }
       data-seat={i}
       onClick={() => open('players')}
     >
       {front && g.phase === 'showdown' && !transition && (
         <span className="showdownInfo">
-          <b>{g.players.filter((p) => !p.fold).length} players left</b>
+          <b>{remaining === 1 ? 'One player left' : remaining + ' players left'}</b>
           <span>
-            {
-              [
-                'Deal the flop, turn and river',
-                'Deal the turn and river',
-                'Deal the river',
-                'Compare hands with the board',
-              ][g.street]
-            }
+            {remaining === 1
+              ? 'Award the pot'
+              : g.draftCards?.some(Boolean)
+                ? 'Review the entered cards'
+                : g.twice
+                  ? 'Complete both boards'
+                  : [
+                      'Deal the flop, turn and river',
+                      'Deal the turn and river',
+                      'Deal the river',
+                      'Compare hands with the board',
+                    ][g.street]}
           </span>
         </span>
       )}
-      {!p.fold && (
+      {!p.fold && !p.mucked && (
         <span className={front && !g.showdown ? 'backs watermark' : 'backs'} aria-hidden="true">
           {front && g.showdown ? (
             g.showdown.hands[i].hole.map((card) => (
@@ -220,6 +232,12 @@ function Seat({ g, i, n, open, transition, draft }) {
             <>
               <i />
               <i />
+              {g.rules?.mode === 'omaha' && (
+                <>
+                  <i />
+                  <i />
+                </>
+              )}
             </>
           )}
         </span>
@@ -362,7 +380,7 @@ function visibleSeats(players, anchor) {
     away = []
   for (let offset = 1; offset < players.length; offset++) {
     const p = players[(anchor + offset) % players.length]
-    if (p.fold || p.out) away.push(offset)
+    if (p.fold || p.out || p.mucked) away.push(offset)
     else live.push(offset)
   }
   if (live.length > 5) return [0, live[0], live[1], live[Math.floor(live.length / 2)], ...live.slice(-2)]
@@ -402,7 +420,7 @@ export function GameTable({ t, open }) {
 function Table({ t, open, draft }) {
   const { game: g, event } = t
   const count = g.players.length
-  const anchor = g.turn >= 0 ? g.turn : (g.wins[0]?.i ?? g.players.findIndex((p) => !p.fold))
+  const anchor = g.turn >= 0 ? g.turn : (g.wins[0]?.i ?? g.players.findIndex((p) => !p.fold && !p.mucked))
   const offsets = count > 6 ? visibleSeats(g.players, anchor) : Array.from({ length: count }, (_, i) => i)
   if (count > 6 && g.wins.length > 1) {
     const recipients = g.wins.map(({ i }) => (count + i - anchor) % count)
@@ -442,6 +460,15 @@ function Table({ t, open, draft }) {
 }
 function Finish({ t, open }) {
   const { game: g, canUndo, undo, act } = t
+  // The deadline may cross while the result screen is already visible.
+  const [, refresh] = useState(0)
+  React.useEffect(() => {
+    if (!g.clock || g.clock.hands || g.clock.paused != null || g.clock.queued) return
+    const wait = g.clock.deadline - Date.now()
+    if (wait < 0) return
+    const timeout = setTimeout(() => refresh((n) => n + 1), wait + 30)
+    return () => clearTimeout(timeout)
+  }, [g.clock])
   const done = g.phase === 'done',
     ready = !g.scheduled?.length && g.players.filter((p) => p.stack > 0 && !p.away && !p.left).length > 1
   const winner = done && g.wins.length === 1 ? g.players[g.wins[0].i] : null
@@ -458,7 +485,13 @@ function Finish({ t, open }) {
         <>
           <div>
             <Trophy />
-            <h2>{g.pots.length > 1 ? 'Showdown · ' + g.pots.length + ' pots' : 'Showdown'}</h2>
+            <h2>
+              {g.twice
+                ? 'Showdown · 2 boards'
+                : g.pots.length > 1
+                  ? 'Showdown · ' + g.pots.length + ' pots'
+                  : 'Showdown'}
+            </h2>
           </div>
           <small>
             <button className="findWinner" onClick={() => open('cards')}>
@@ -492,7 +525,9 @@ function Finish({ t, open }) {
                 : 'Next hand'
               : g.scheduled?.length
                 ? 'Review seats'
-                : 'Rebuy'
+                : g.players.some((p) => p.away && !p.left && p.stack)
+                  ? 'Review seats'
+                  : 'Rebuy'
             : 'Choose winners'}
           <ChevronRight />
         </button>
@@ -546,7 +581,10 @@ function Controls({ t, open, amount, setAmount }) {
     if (guardAllIn) {
       adjust(max)
       sound('select')
-    } else commit(max, [], origins)
+    } else {
+      commit(max, [], origins)
+      return true
+    }
   }
   // The first chip replaces the suggested minimum.
   const chipTotal = (i) => (editing && !suggested ? payment : 0) + g.chips[i]
@@ -558,6 +596,17 @@ function Controls({ t, open, amount, setAmount }) {
     add: addChip,
     preview(i, ready, horizontal) {
       const total = Math.min(max, chipTotal(i))
+      if (es)
+        return [
+          total < min ? 'Borrador ' + fmt(total) : caption(actionName(total)) + ' ' + fmt(total),
+          !ready
+            ? 'Desliza hacia el bote'
+            : total < min
+              ? 'Añade ' + fmt(min - total)
+              : twoTap || chipTotal(i) > max || (guardAllIn && total === p.stack)
+                ? 'Suelta para preparar'
+                : 'Suelta para pagar ' + fmt(total),
+        ]
       return [
         total < min ? 'Draft ' + fmt(total) : actionName(total) + ' ' + actionAmount(total),
         ready
@@ -584,6 +633,7 @@ function Controls({ t, open, amount, setAmount }) {
         return
       }
       commit(total, [i, ...colors], origins)
+      return true
     },
   })
   if (g.phase !== 'betting') return <Finish t={t} open={open} />
@@ -605,7 +655,7 @@ function Controls({ t, open, amount, setAmount }) {
     setDraftSteps(draftSteps.slice(0, -1))
     sound('remove')
   }
-  const potAfterCall = sum(g.players, 'paid') + call
+  const potAfterCall = sizingPot(g) + call
   const presets = [
     ['Min', min],
     ['½ pot', call + Math.floor(potAfterCall * 0.5)],
@@ -619,7 +669,7 @@ function Controls({ t, open, amount, setAmount }) {
   }
   function addChip(el, i) {
     if (el?.disabled || t.transition) return
-    if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (el && !t.instant && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       el.querySelector('.token').animate(
         [{ scale: '1' }, { scale: '.935', filter: 'brightness(1.26)' }, { scale: '1' }],
         { duration: 225, easing: 'ease-out' },
@@ -704,8 +754,12 @@ function Controls({ t, open, amount, setAmount }) {
                     ? 'Los demás van con todo'
                     : 'Everyone else is all in'
                   : g.rules?.mode === 'limit' && g.price >= 4 * g.increment
-                    ? 'Round limit reached'
-                    : 'Short all-in · Call or fold'}
+                    ? es
+                      ? 'Límite alcanzado'
+                      : 'Round limit reached'
+                    : es
+                      ? 'Igualar o retirarse'
+                      : 'Short all-in · Call or fold'}
             </b>
           ) : p.bet > 0 ? (
             <span>
@@ -791,7 +845,16 @@ function Controls({ t, open, amount, setAmount }) {
         </div>
       ) : canRaise && capped ? (
         <div className="swipe capHint">
-          {g.rules.mode === 'limit' ? 'Fixed payment' : 'Pot limit'} · {fmt(max)}
+          {g.rules.mode === 'limit'
+            ? es
+              ? 'Pago fijo'
+              : 'Fixed payment'
+            : es
+              ? 'Límite del bote'
+              : sizingPot(g) > sum(g.players, 'paid')
+                ? 'Pot limit (full blinds)'
+                : 'Pot limit'}{' '}
+          · {fmt(max)}
         </div>
       ) : canRaise ? (
         <div className="swipe" aria-hidden="true" {...rack(null)}>
@@ -817,7 +880,7 @@ function Controls({ t, open, amount, setAmount }) {
           <div className="stepper" data-wide={String(amount).length >= 8 || undefined}>
             <button
               aria-label="Decrease"
-              disabled={payment <= min}
+              disabled={malformed || payment <= min}
               onClick={() => adjust(Math.min(max, Math.max(min, payment - g.small)))}
             >
               <Minus />

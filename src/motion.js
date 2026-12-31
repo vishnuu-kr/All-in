@@ -178,12 +178,14 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
     mode === 'all' ? Math.min(235, innerHeight * 0.31) : 0,
     Math.hypot(landing.x - source.x, landing.y - source.y),
   )
+  const speed = Math.min(1, Math.hypot(source.vx || 0, source.vy || 0) / 2)
   const rise =
+    (1 + speed * 0.18) *
     Math.min(innerHeight * 0.16, (distance * 0.18 + 15) * (big ? 1.25 : mode === 'raise' ? 1 : 0.75)) *
     (0.74 + phase * 0.4)
   const spread =
     Math.min(innerWidth * 0.19, distance * 0.25) * (docking ? 0.68 : big ? 1 : mode === 'raise' ? 0.64 : 0.3)
-  const turn = (big ? 132 : 68) * sign * (0.65 + phase)
+  const turn = (big ? 112 : 46) * sign * (0.65 + phase) + (source.vx || 0) * 20
   const stamp = node.style.transform
   const ratio = Math.min(1.85, (source.size || baseSize) / baseSize)
   const lane = Math.max(
@@ -194,20 +196,35 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
     ),
   )
   const bend = lane - (source.x + landing.x) / 2
-  const frames = Array.from({ length: 26 }, (_, i) => {
-    const t = i / 25
+  const frames = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40
     const travel = Math.min(1, t / (payout && !docking ? 0.96 : 0.8))
     const u = travel + 0.075 * Math.sin(Math.PI * travel)
     const arc = 4 * u * (1 - u)
+    // Ballistic rise, then a smaller second rebound. Freeze contact in the pile.
+    const contact = Math.max(0, (t - 0.8) * 5)
+    const phaseBounce = contact < 0.625 ? contact / 0.625 : (contact - 0.625) / 0.375
     const bounce =
-      i <= 20 || (payout && !docking) ? 0 : i < 24 ? [0, 0.9, 0.62, 0][i - 20] : i === 24 ? 0.24 : 0
-    const x = (landing.x - source.x) * dir * (payout ? u : u - 1) + arc * bend + sign * bounce * 2.3
-    const y = (landing.y - source.y) * dir * (payout ? u : u - 1) - arc * rise - bounce * (big ? 8 : 5)
+      payout && !docking ? 0 : 4 * phaseBounce * (1 - phaseBounce) * (contact < 0.625 ? 0.78 : 0.18)
+    const flick = Math.pow(1 - u, 3) * u * duration * 0.38
+    const x =
+      (landing.x - source.x) * dir * (payout ? u : u - 1) +
+      (source.vx || 0) * flick +
+      arc * bend +
+      sign * bounce * 2.3
+    const y =
+      (landing.y - source.y) * dir * (payout ? u : u - 1) +
+      (source.vy || 0) * flick -
+      arc * rise -
+      bounce * (big ? 8 : 5)
     const roll =
       (source.angle || 0) * (1 - u) +
       (big && index % 5 === 0 ? 360 * sign * u : turn * arc) +
       sign * bounce * 5
-    const tilt = Math.sin(2 * Math.PI * u) * (big ? 40 + phase * 15 : 21 + phase * 9) + bounce * 12 * sign
+    const tilt =
+      (source.tilt || 0) * (1 - u) +
+      Math.sin(2 * Math.PI * u) * (big ? 40 + phase * 15 : 21 + phase * 9) +
+      bounce * 12 * sign
     const endScale = docking ? Math.min(1.75, landing.size / baseSize) : 0.25
     const scale =
       (payout ? 1 + (endScale - 1) * u * u : 1 + (ratio - 1) * (1 - u)) + arc * (mode === 'all' ? 0.35 : 0.18)
@@ -220,7 +237,7 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
           ? Math.max(0, Math.min(1, (0.94 - t) * 9))
           : Math.min(1, (1 - t) * 5)
         : (accent ? Math.min(1, (1 - t) * 5) : 1) * (source.angle != null ? 1 : Math.min(1, t * 12)),
-      zIndex: (payout ? i > 0 : i < 20) ? 200 - index : parseInt(node.style.zIndex) || 1,
+      zIndex: (payout ? i > 0 : i < 32) ? 200 - index : parseInt(node.style.zIndex) || 1,
     }
   })
   node.classList.add('flight')
@@ -284,9 +301,11 @@ function transfer(root, tx) {
   const targets = []
   const counters = []
   const extras = []
-  const duration = big ? 610 : tx.type === 'raise' ? 475 : 385
+  const singlePush = tx.origins && Object.keys(tx.origins).length === 1
+  const oneChip = singlePush && !big && tx.arrivals.length === 1
+  const duration = big ? 610 : singlePush ? 355 : tx.type === 'raise' ? 475 : 385
   const intro = win ? 280 : all && !tx.origins ? 130 : 0
-  const stagger = win ? 445 : all ? 510 : tx.type === 'raise' ? 178 : 100
+  const stagger = win ? 445 : all ? 510 : oneChip ? 0 : tx.type === 'raise' ? 178 : 100
   const end = intro + duration + stagger
   const land = intro + duration * 0.8
   const dir = root.closest('[data-flip=true]') ? -1 : 1
@@ -379,9 +398,10 @@ function transfer(root, tx) {
     const release = origins.length === 1 ? origins[0] : null
     const seatOrigin = rack.length ? null : midpoint(actor)
     const displaced = rack.reduce((n, col) => n + col.from - col.to, 0)
-    const count = all
-      ? newChips.length
-      : Math.max(newChips.length, Math.min(displaced, 18), tx.type === 'raise' ? 5 : 2)
+    const count =
+      all || release
+        ? newChips.length
+        : Math.max(newChips.length, Math.min(displaced, 18), tx.type === 'raise' ? 5 : 2)
     // Calls and raises get extra motion under the pile. All-ins use exactly the visible rack.
     for (let i = 0; i < count; i++) {
       const progress = i / Math.max(1, count - 1)
@@ -487,7 +507,10 @@ function transfer(root, tx) {
   let frame
   function tick() {
     const elapsed = clock.currentTime ?? 0
-    const rackProgress = Math.max(0, Math.min(1, (elapsed - (win ? land : intro) - 18) / stagger))
+    const rackProgress = Math.max(
+      0,
+      Math.min(1, (elapsed - (win ? land : intro) - 18) / Math.max(1, stagger)),
+    )
     for (let i = 0; i < rack.length; i++) {
       const col = rack[i]
       if (all) col.set(swiped ? 0 : releaseAt[i].filter((time) => time > elapsed).length)
@@ -509,7 +532,9 @@ function transfer(root, tx) {
     () => {
       if (big && !document.hidden && !root.closest('[data-haptics=false]'))
         navigator.vibrate?.(win ? [22, 40, 12] : 22)
-      sound(win ? 'rake' : all ? 'impact' : tx.type === 'raise' ? 'raiseLand' : 'land')
+      sound(
+        win ? 'rake' : all ? 'impact' : oneChip ? 'landSingle' : tx.type === 'raise' ? 'raiseLand' : 'land',
+      )
       const node = win ? actor.querySelector('.profile') : pot
       node.animate(
         [

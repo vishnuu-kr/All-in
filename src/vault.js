@@ -2,6 +2,7 @@ import {
   sum,
   validateSettings,
   potShares,
+  forcedWinners,
   handLevels,
   validateRules,
   showdownPots,
@@ -18,7 +19,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 export function validateGame(g) {
   validateSettings(g)
   validateRules(g.rules)
-  if (g.twice) check(g.street < 3)
+  if (g.twice) check(g.twice === true && g.street < 3 && ['showdown', 'done'].includes(g.phase))
   if (g.breakUntil != null) check(amount(g.breakUntil))
   const ps = g.players
   check(Array.isArray(ps) && ps.length >= 2)
@@ -62,6 +63,8 @@ export function validateGame(g) {
         typeof p.fold === 'boolean' &&
         (!p.left || p.stack === 0),
     )
+    if (p.dead) check(i === g.bb && g.rules?.ante === 'bb' && p.dead <= g.big)
+    if (p.mucked) check(!p.fold && g.phase !== 'betting')
     check(p.acted == null || amount(p.acted))
     check(
       (p.action == null || typeof p.action === 'string') &&
@@ -88,6 +91,8 @@ export function validateGame(g) {
         ? handLevels.includes(g.clock.hands) && amount(g.clock.left) && g.clock.left <= g.clock.hands
         : levels.includes(g.clock.minutes) && amount(g.clock.deadline)) &&
         amount(g.clock.level) &&
+        g.clock.level >= 1 &&
+        (g.clock.queued == null || typeof g.clock.queued === 'boolean') &&
         amount(g.clock.paused ?? 0),
     )
   if (g.scheduled != null) {
@@ -123,19 +128,28 @@ export function validateGame(g) {
       return g
     }
     check(g.pots.length > 0)
-    for (const pot of g.pots) {
+    for (const [index, pot] of g.pots.entries()) {
       check(
         amount(pot.amount) &&
+          pot.amount > 0 &&
+          pot.amount <= issued &&
           Array.isArray(pot.eligible) &&
           pot.eligible.length &&
-          pot.eligible.every((i) => seat(i) && !ps[i].fold),
+          new Set(pot.eligible).size === pot.eligible.length &&
+          pot.eligible.every((i) => seat(i) && !ps[i].fold && !ps[i].mucked),
       )
       if (g.phase === 'done') {
         check(
           Array.isArray(pot.shares) &&
             pot.shares.length &&
+            new Set(pot.shares.map((w) => w.i)).size === pot.shares.length &&
             pot.shares.every((w) => pot.eligible.includes(w.i)),
         )
+        const forced = forcedWinners(
+          pot,
+          g.pots[index - 1]?.shares.map((w) => w.i),
+        )
+        if (forced.length) check(same([...forced].sort(), pot.shares.map((w) => w.i).sort()))
         check(
           same(
             pot.shares,
@@ -166,6 +180,7 @@ export function validateGame(g) {
         )
       }
     } else {
+      check(sum(g.pots, 'amount') <= issued)
       check(!sum(ps, 'paid') && g.wins.length && g.wins.every((w) => seat(w.i) && amount(w.amount)))
       const won = new Map()
       for (const pot of g.pots) for (const w of pot.shares) won.set(w.i, (won.get(w.i) || 0) + w.amount)

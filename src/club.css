@@ -374,9 +374,6 @@
   gap: 4px;
   --card-size: min(9vw, 5.5dvh, 36px);
 }
-#root .app .backs:has(i:nth-child(4)) i:nth-child(n + 3) {
-  display: none;
-}
 @media (prefers-reduced-motion: no-preference) {
   #root [data-instant='false'] .clubFold[open] > *:not(summary),
   #root [data-instant='false'] .publicGrid > div,

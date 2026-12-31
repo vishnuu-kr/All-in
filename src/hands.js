@@ -88,6 +88,23 @@ export const holeCount = (mode) => (mode === 'omaha' ? 4 : 2)
 export const sharedCount = (g) => [0, 3, 4, 5][g.street]
 export const cardCount = (g) =>
   5 + holeCount(g.rules?.mode) * contenders(g.pots).length + (g.twice ? 5 - sharedCount(g) : 0)
+// Draft layout is board, private cards in live seat order, then the second runout.
+// Map by seat ID when someone mucks so no card can move to a neighbour.
+export function carryCards(before, after) {
+  const cards = before.draftCards
+  const old = contenders(before.pots)
+  const width = holeCount(before.rules?.mode)
+  const next = cards.slice(0, 5)
+  for (const i of contenders(after.pots)) {
+    const start = 5 + width * old.indexOf(i)
+    next.push(...cards.slice(start, start + width))
+  }
+  if (after.twice)
+    next.push(
+      ...(before.twice ? cards.slice(5 + old.length * width) : Array(5 - sharedCount(after)).fill(null)),
+    )
+  return next
+}
 export function resolveGameCards(g, cards) {
   const mode = g.rules?.mode
   if (!g.twice) return resolveCards(g.pots, cards, mode)

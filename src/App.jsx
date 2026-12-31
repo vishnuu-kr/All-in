@@ -16,6 +16,12 @@ import {
   House,
   ChartNoAxesColumn,
   Settings2,
+  Timer,
+  Undo2,
+  Archive,
+  Settings,
+  GraduationCap,
+  RotateCcw,
   Volume2,
   VolumeX,
 } from 'lucide-react'
@@ -38,6 +44,7 @@ import { Counter, HostTools, PublicBoard, IntervalPanel, RulesForm, ShowdownTool
 import { setLocale, modes, potName as potTitle } from './game'
 import './finish.css'
 import './club.css'
+import './duo.css'
 
 const validField = (v) => wholeChips(v) && validAmount(+v)
 function NumberField({ value, onChange, ...attrs }) {
@@ -115,14 +122,17 @@ function Setup({ t, prefs, change }) {
       : chips.some((_, i) => invalidChip(i))
         ? 'Choose five different positive whole chip values.'
         : ''
+  const roster = t.game.players.filter((p) => !p.left)
   const [players, setPlayers] = useState(() =>
-    t.game.players.map((p) => ({
+    (roster.length >= 2 ? roster : t.game.players).map((p) => ({
       ...p,
       stack: p.startingStack ?? stack,
       custom: p.startingStack != null && p.startingStack !== stack,
     })),
   )
-  const [dealer, setDealer] = useState(t.game?.dealer || 0)
+  const [dealer, setDealer] = useState(
+    roster.length >= 2 ? Math.max(0, roster.indexOf(t.game.players[t.game.dealer])) : t.game.dealer || 0,
+  )
   const names = new Set()
   const duplicate = new Set()
   players.forEach((p) => {
@@ -269,7 +279,11 @@ function Setup({ t, prefs, change }) {
           <button
             type="button"
             onClick={() => {
-              setConfig(t.game.rules || {})
+              setConfig({
+                ...t.game.rules,
+                hands: t.game.clock?.hands || 0,
+                minutes: t.game.clock?.minutes || 0,
+              })
               setBlinds({ small: t.game.small, big: t.game.big })
               setCustomChips(t.game.chips)
               updateStack(t.game.startingStack || 10000)
@@ -530,7 +544,7 @@ function Players({ t }) {
   const { call } = options(g)
   const acting = useRef()
   useEffect(() => {
-    const frame = requestAnimationFrame(() => acting.current?.scrollIntoView({ block: 'nearest' }))
+    const frame = requestAnimationFrame(() => acting.current?.scrollIntoView({ block: 'center' }))
     return () => cancelAnimationFrame(frame)
   }, [g.turn])
   function status(p, i) {
@@ -557,7 +571,7 @@ function Players({ t }) {
               <b>
                 {i + 1} · {p.name}
               </b>{' '}
-              <small>{position(g, i)}</small>
+              <small className="seatRole">{position(g, i)}</small>
               <br />
               <small>
                 {p.mucked && g.phase === 'showdown' ? 'Mucked' : status(p, i)}
@@ -621,6 +635,17 @@ function Results({ t, hide, enterCards }) {
   const [automatic, setAutomatic] = useState(enterCards || !!t.game.draftCards)
   const g = t.game
   const [picks, setPicks] = useState([])
+  function pickWinner(j, i) {
+    // Only later side pots on this same board depend on the edited choice.
+    const run = g.pots[j].run
+    setPicks(
+      g.pots.map((pot, n) => {
+        if (n === j) return selected[n].includes(i) ? selected[n].filter((k) => k !== i) : [...selected[n], i]
+        return n > j && pot.run === run ? [] : picks[n]
+      }),
+    )
+    sound('select')
+  }
   const selected = []
   const automaticPots = g.pots.map((pot, j) => {
     const forced = forcedWinners(pot, selected[j - 1])
@@ -637,7 +662,9 @@ function Results({ t, hide, enterCards }) {
   if (g.phase === 'done')
     return (
       <>
-        <div className="roomLabel">Hand #{g.hand} · Chips awarded</div>
+        <div className="roomLabel">
+          Hand #{g.hand} · {g.voided ? 'Misdeal' : 'Chips awarded'}
+        </div>
         {refund}
         {g.wins.map(({ i, amount }) => (
           <div className="row" key={i}>
@@ -684,15 +711,17 @@ function Results({ t, hide, enterCards }) {
           Enter cards
         </button>
       </div>
-      {!automatic && <ShowdownTools t={t} />}
+      {!automatic && <ShowdownTools t={t} reset={() => setPicks([])} />}
       {automatic ? (
         <CardPicker t={t} hide={hide} />
       ) : (
         <>
           {refund}
           <p>
-            Select the strongest hand{g.pots.length > 1 ? ' in the main pot first' : ''}. Tap every tied
-            player to split.
+            {g.twice
+              ? 'Choose a winner for each board.'
+              : 'Select the strongest hand' + (g.pots.length > 1 ? ' in the main pot first' : '') + '.'}{' '}
+            Tap every tied player to split.
           </p>
           {g.pots.map((pot, j) => {
             const shares = potShares(g, pot, selected[j])
@@ -710,7 +739,8 @@ function Results({ t, hide, enterCards }) {
                       : 'Same winning hand as the previous pot'}
                   </small>
                 )}
-                {missing >= 0 && j > missing && !locked ? (
+                {g.pots.some((earlier, n) => n < j && earlier.run === pot.run && !selected[n].length) &&
+                !locked ? (
                   <small>Choose the previous pot first.</small>
                 ) : (
                   (locked ? selected[j] : pot.eligible).map((i) => (
@@ -719,12 +749,7 @@ function Results({ t, hide, enterCards }) {
                       className={'row pick ' + (selected[j].includes(i) ? 'picked' : '')}
                       aria-pressed={selected[j].includes(i)}
                       disabled={locked}
-                      onClick={() =>
-                        setPicks([
-                          ...selected.slice(0, j),
-                          selected[j].includes(i) ? selected[j].filter((n) => n !== i) : [...selected[j], i],
-                        ])
-                      }
+                      onClick={() => pickWinner(j, i)}
                     >
                       <Face p={g.players[i]} />
                       <span>{g.players[i].name}</span>
@@ -865,7 +890,10 @@ function App() {
   useEffect(() => turn(false), [t.session])
   const counter = g.phase === 'counter'
   const mode = g.rules?.mode || 'holdem'
+  const rematch = g.players.filter((p) => !p.left)
   const face = t.transition?.before || g
+  const seated = face.players.filter((p) => !p.left)
+  const live = seated.filter((p) => !p.fold && !p.mucked && !p.out)
   const reversed = !!prefs.fixed && face.turn >= Math.ceil(face.players.length / 2)
   const flipped = page === 'table' && t.saved && !counter && manual !== reversed
   const titles = {
@@ -1037,10 +1065,10 @@ function App() {
                 >
                   <Users />
                   <span>
-                    {g.phase !== 'done' && g.players.some((p) => p.fold) && (
-                      <>{g.players.filter((p) => !p.fold).length} / </>
+                    {!counter && face.phase !== 'done' && live.length < seated.length && (
+                      <>{live.length} / </>
                     )}
-                    {g.players.length}
+                    {seated.length}
                   </span>
                 </button>
                 <button
@@ -1085,18 +1113,25 @@ function App() {
             {panel === 'rematch' && (
               <>
                 <p>
-                  Archive this game and restart with the same players, starting stacks and blinds. The dealer
-                  moves one seat.
+                  {rematch.length < 2
+                    ? 'Add players in New game to start another table.'
+                    : 'Archive this game and restart with ' +
+                      rematch.length +
+                      ' remaining players, their starting stacks and current rules. The dealer moves one seat.'}
                 </p>
                 <button
                   className="primary wide"
+                  disabled={rematch.length < 2}
                   onClick={() =>
                     t.start({
                       ...g,
                       hands: g.clock?.hands,
                       minutes: g.clock?.minutes,
-                      dealer: (g.dealer + 1) % g.players.length,
-                      players: g.players.map((p) => ({ ...p, stack: p.startingStack })),
+                      dealer:
+                        rematch.findIndex((p) => g.players.indexOf(p) > g.dealer) < 0
+                          ? 0
+                          : rematch.findIndex((p) => g.players.indexOf(p) > g.dealer),
+                      players: rematch.map((p) => ({ ...p, stack: p.startingStack })),
                     })
                   }
                 >
@@ -1105,60 +1140,81 @@ function App() {
               </>
             )}
             {panel === 'menu' && (
-              <>
-                <button className="row pick" onClick={() => visit('home')}>
-                  <House size={19} />
-                  Home
-                  <ChevronRight className="push" size={18} />
-                </button>
-                <button
-                  className="pref menuSwitch"
-                  role="switch"
-                  aria-label="Show avatars"
-                  aria-checked={prefs.avatars}
-                  onClick={() => {
-                    change('avatars')
-                    sound('select')
-                  }}
-                >
-                  <span>Show avatars</span>
-                  <i />
-                </button>
-                {menu(Settings2, 'Table tools', 'host')}
+              <div className="tableMenu">
+                <div className="quickTools">
+                  {menu(Settings2, 'Table tools', 'host')}
+                  {counter ? (
+                    menu(History, 'Hand history', 'history')
+                  ) : (
+                    <>
+                      {menu(Timer, 'Blind clock', 'clock')}
+                      {menu(Users, 'Players & stacks', 'players')}
+                      {menu(Undo2, 'Correct a hand', 'fix')}
+                    </>
+                  )}
+                </div>
                 {!counter && (
-                  <>
-                    {menu(History, 'Correct a hand', 'fix')}
-                    {menu(Coins, 'Blind clock', 'clock')}
-                    {menu(Layers, 'Players & stacks', 'players')}
-                  </>
+                  <div className="menuGroup">
+                    {[
+                      ['seats', 'Show other seats'],
+                      ['avatars', 'Show avatars'],
+                    ].map(([key, label]) => (
+                      <button
+                        key={key}
+                        className="pref menuSwitch"
+                        role="switch"
+                        aria-label={label}
+                        aria-checked={prefs[key]}
+                        onClick={() => {
+                          change(key)
+                          sound('select')
+                        }}
+                      >
+                        <span>{label}</span>
+                        <i />
+                      </button>
+                    ))}
+                  </div>
                 )}
-                {menu(History, 'Hand history', 'history')}
-                <button className="row pick" onClick={() => visit('standings')}>
-                  <ChartNoAxesColumn size={19} />
-                  Standings
-                  <ChevronRight className="push" size={18} />
-                </button>
-                {menu(Layers, 'Hand rankings', 'ranks')}
-                {menu(BookOpen, 'How to play', 'rules')}
-                <button className="row pick" onClick={() => visit('settings')}>
-                  <Settings2 size={19} />
-                  Settings
-                  <ChevronRight className="push" size={18} />
-                </button>
-                {menu(BookOpen, 'Practice', 'practice')}
-                {menu(Layers, 'Games & backups', 'vault')}
-                {menu(History, 'Rematch', 'rematch')}
-                {menu(Plus, 'New game', 'setup')}
+                <div className="menuGroup">
+                  <button className="row pick" onClick={() => visit('home')}>
+                    <House size={19} />
+                    Home
+                    <ChevronRight className="push" size={18} />
+                  </button>
+                  <button className="row pick" onClick={() => visit('standings')}>
+                    <ChartNoAxesColumn size={19} />
+                    Standings
+                    <ChevronRight className="push" size={18} />
+                  </button>
+                  {!counter && menu(History, 'Hand history', 'history')}
+                  {menu(Archive, 'Games & backups', 'vault')}
+                  <button className="row pick" onClick={() => visit('settings')}>
+                    <Settings size={19} />
+                    Settings
+                    <ChevronRight className="push" size={18} />
+                  </button>
+                </div>
+                <div className="menuGroup">
+                  {menu(Layers, 'Hand rankings', 'ranks')}
+                  {menu(BookOpen, 'How to play', 'rules')}
+                  {menu(GraduationCap, 'Practice', 'practice')}
+                </div>
+                <div className="quickTools">
+                  {rematch.length >= 2 && menu(RotateCcw, 'Rematch', 'rematch')}
+                  {menu(Plus, 'New game', 'setup')}
+                </div>
                 <p>
-                  {prefs.fixed ? 'Two sides' : 'Pass & play'} · {modes[mode]}
+                  {!counter && (prefs.fixed ? 'Two sides · ' : 'Pass & play · ')}
+                  {modes[mode]}
                 </p>
-              </>
+              </div>
             )}
             {panel === 'ranks' && <Ranks mode={mode} />}
             {panel === 'setup' && <Setup t={t} prefs={prefs} change={change} />}
             {panel === 'players' && <Players t={t} />}
             {(panel === 'cards' || panel === 'result') && g.phase !== 'betting' && (
-              <Results key={JSON.stringify(g.pots)} t={t} hide={hide} enterCards={panel === 'cards'} />
+              <Results t={t} hide={hide} enterCards={panel === 'cards'} />
             )}
             {panel === 'history' && (
               <div className="detailBox">

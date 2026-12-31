@@ -1562,19 +1562,19 @@
     animation-duration: 0.7s;
     animation-delay: 0.49s;
   }
-  #root .app[data-instant='false'] .controls:not(.editing) .chips button {
-    animation: seatChips 0.27s ease-out backwards;
+  #root .app[data-instant='false'] .controls:not(.editing) .chips button .liveToken {
+    animation: seatChips 0.24s cubic-bezier(0.2, 0.7, 0.25, 1) backwards;
   }
-  #root .app[data-instant='false'] .controls .chips button:nth-child(2) {
+  #root .app[data-instant='false'] .controls .chips button:nth-child(2) .liveToken {
     animation-delay: 0.025s;
   }
-  #root .app[data-instant='false'] .controls .chips button:nth-child(3) {
+  #root .app[data-instant='false'] .controls .chips button:nth-child(3) .liveToken {
     animation-delay: 0.05s;
   }
-  #root .app[data-instant='false'] .controls .chips button:nth-child(4) {
+  #root .app[data-instant='false'] .controls .chips button:nth-child(4) .liveToken {
     animation-delay: 0.075s;
   }
-  #root .app[data-instant='false'] .controls .chips button:nth-child(5) {
+  #root .app[data-instant='false'] .controls .chips button:nth-child(5) .liveToken {
     animation-delay: 0.1s;
   }
   @keyframes landGlow {
@@ -1598,10 +1598,16 @@
         0 0 19px #eba84933;
     }
   }
+  /* Keep the hit target stationary and the face legible throughout a handoff. */
   @keyframes seatChips {
     from {
-      opacity: 0.35;
-      transform: translateY(7px);
+      translate: 0 4px;
+    }
+    66% {
+      translate: 0 -1px;
+    }
+    to {
+      translate: 0 0;
     }
   }
 }

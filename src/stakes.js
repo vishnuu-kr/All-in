@@ -1,3 +1,4 @@
+import { currentLocale } from './game.js'
 // Favor familiar, whole-chip blind levels. Stack depth is a target, not a requirement.
 const levels = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
 export const depths = [50, 100, 200]
@@ -5,7 +6,17 @@ export const depths = [50, 100, 200]
 // Preserve invalid input for correction. Stripping punctuation can turn 1.5 into 15.
 export function chipText(text) {
   const value = text.trim()
-  return /^\d{1,3}(,\d{3})+$/.test(value) ? value.replaceAll(',', '') : value
+  if (/^\d+$/.test(value)) return value
+  const region = currentLocale()
+  const grouped =
+    region === 'de-DE'
+      ? /^\d{1,3}(\.\d{3})+$/
+      : region === 'fr-FR'
+        ? /^\d{1,3}([ \u00a0\u202f]\d{3})+$/
+        : region === 'en-IN'
+          ? /^\d{1,2}(,\d{2})*,\d{3}$/
+          : /^\d{1,3}(,\d{3})+$/
+  return grouped.test(value) ? value.replace(/\D/g, '') : value
 }
 export const wholeChips = (value) => /^\d+$/.test(String(value)) && Number.isSafeInteger(+value)
 
