@@ -84,6 +84,15 @@ try {
   await page.locator('.carried').waitFor({ state: 'detached' })
   await idle()
   assert.equal((await savedGame(page)).turn, 0)
+  // A stationary hold still repeats after an interrupted drag. It only edits
+  // the draft, and clearing that draft leaves the same player on turn.
+  const smallChip = button('Add 5 chips')
+  await smallChip.hover()
+  await page.mouse.down()
+  await smallChip.getByText(/^×([2-9]|\d{2,})$/).waitFor()
+  await page.mouse.up()
+  await button('Clear bet').tap()
+  assert.equal((await savedGame(page)).turn, 0)
   await drag(page.locator('.swipe'))
   assert.equal(await page.locator('canvas.carried').count(), 5)
   await page.mouse.up()

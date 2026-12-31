@@ -332,7 +332,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     const g = current.current
     if (!g) return
     current.current = null
-    clearTimeout(g.timer)
+    cancelAnimationFrame(g.repeatFrame)
     delete g.app.dataset.pickup
     delete g.app.dataset.drag
     delete g.app.dataset.ready
@@ -400,20 +400,29 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     }
     current.current = g
     if (!g.all) {
-      const tick = () => {
-        if (current.current !== g || !el.isConnected || el.disabled || latest.current.busy) return
-        g.repeating = true
-        latest.current.add(el, i)
-        g.timer = setTimeout(tick, 150)
+      // Do not count a stalled first paint as a hold. Leave time for queued
+      // movement to reach the rack before adding any chips, even on a cold load.
+      let previous = performance.now()
+      let remaining = 390
+      const tick = (now) => {
+        if (current.current !== g || !el.isConnected || el.disabled || latest.current.busy || g.halo) return
+        remaining -= Math.min(64, Math.max(0, now - previous))
+        previous = now
+        if (remaining <= 0) {
+          g.repeating = true
+          latest.current.add(el, i)
+          remaining = 150
+        }
+        g.repeatFrame = requestAnimationFrame(tick)
       }
-      g.timer = setTimeout(tick, 390)
+      g.repeatFrame = requestAnimationFrame(tick)
     }
   }
   function move(e) {
     const g = current.current
     if (!g || g.id !== e.pointerId) return
     if (g.repeating) {
-      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 23) clearTimeout(g.timer)
+      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 23) cancelAnimationFrame(g.repeatFrame)
       return
     }
     const dx = e.clientX - g.x,
@@ -435,7 +444,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     }
     if (!g.halo) {
       if (Math.hypot(dx, dy) < g.tolerance) return
-      clearTimeout(g.timer)
+      cancelAnimationFrame(g.repeatFrame)
       const pot = g.app.querySelector('#pot')
       g.target = middle(pot.querySelector('.pile') || pot)
       const rows = Array.from(pot.querySelectorAll('.puck'), (chip) => middle(chip).y)
