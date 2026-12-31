@@ -358,11 +358,11 @@ export function Guide() {
             ['Check / Call', 'Check for free when matched, or call the amount shown.'],
             [
               'Bet / Raise',
-              'Tap chips to build a total, or push one toward the pot. Release when the ring lights. Pull back to cancel.',
+              'Your first chip sets the total. Each extra chip adds its value. Hold Raise to commit, or push a chip toward the pot and release when the ring lights. Pull back to cancel.',
             ],
             [
               'All in',
-              'Tap All in now or swipe the bar toward the pot to commit immediately. If calling uses your last chips, hold Call all-in instead. Undo reverses the last action.',
+              'Tap All in or swipe the bar toward the pot to commit immediately. If calling uses your last chips, hold Call all-in instead. Undo reverses the last action.',
             ],
           ].map(([name, detail]) => (
             <div className="betLesson" key={name}>

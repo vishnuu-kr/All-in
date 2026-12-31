@@ -12,6 +12,7 @@ const holdTime = 480
 export function Hold({ children, label, className, disabled, onCommit, onTap, amount }) {
   const ref = useRef()
   const pending = useRef()
+  const hintTimer = useRef()
   function cancel() {
     const gesture = pending.current
     if (!gesture) return
@@ -24,6 +25,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
     document.addEventListener('visibilitychange', cancel)
     return () => {
       cancel()
+      clearTimeout(hintTimer.current)
       window.removeEventListener('blur', cancel)
       document.removeEventListener('visibilitychange', cancel)
     }
@@ -31,6 +33,8 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
   function begin(id, start) {
     const el = ref.current
     if (disabled || pending.current || document.querySelector('[data-holding],.app[data-drag]')) return
+    clearTimeout(hintTimer.current)
+    el.removeAttribute('data-hint')
     el.dataset.holding = 'true'
     sound('press')
     const gesture = { el, id, rect: el.getBoundingClientRect(), start }
@@ -59,9 +63,12 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
     if (elapsed >= holdTime) return current.commit()
     cancel()
     if (onTap && elapsed < 250) onTap()
-    else if (!reduced()) {
+    else {
+      current.el.dataset.hint = 'true'
+      hintTimer.current = setTimeout(() => current.el.removeAttribute('data-hint'), 1200)
       sound('remove')
-      current.el.animate([{ scale: '0.965' }, { scale: '1.025' }, { scale: '1' }], { duration: 180 })
+      if (!reduced())
+        current.el.animate([{ scale: '0.965' }, { scale: '1.025' }, { scale: '1' }], { duration: 180 })
     }
   }
   const digits = amount?.length || 0
@@ -115,8 +122,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
         {amount && <span className="amount">{amount}</span>}
       </span>
       <span className="holdHint" aria-hidden="true">
-        <i />
-        <span>Hold to confirm</span>
+        Hold to confirm
       </span>
     </button>
   )
@@ -141,7 +147,10 @@ function pickup(g) {
     img.setAttribute('aria-hidden', 'true')
     img.classList.add('carried')
     img.style.width = Math.round(size) + 'px'
-    const source = { x: box.left + box.width * 0.5, y: box.top + box.height * 0.36 }
+    const source = {
+      x: box.left + box.width * 0.5,
+      y: box.top + box.height * 0.36,
+    }
     document.body.append(img)
     return [{ img, source, size, i }]
   })
@@ -239,7 +248,15 @@ export function useRack({ preview, drop, add, allIn, busy }) {
       return
     const el = e.currentTarget
     const app = el.closest('.app')
-    const g = { id: e.pointerId, el, i, app, all: i === null, x: e.clientX, y: e.clientY }
+    const g = {
+      id: e.pointerId,
+      el,
+      i,
+      app,
+      all: i === null,
+      x: e.clientX,
+      y: e.clientY,
+    }
     current.current = g
     el.setPointerCapture(e.pointerId)
     if (!g.all) {

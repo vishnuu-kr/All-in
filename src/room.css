@@ -1,11 +1,11 @@
 /* Common materials for the table, lobby and session sheets. */
 :root {
   --gold: #f3d39b;
-  --ivory: #faf6ec;
+  --ivory: #fffdfa;
   --muted: #b7b9b4;
   --green: #81e5c2;
-  --panel: linear-gradient(135deg, #222623, #141716);
-  --brass: linear-gradient(156deg, #ffedc7 2%, #f3d192 59%, #dfb473);
+  --panel: linear-gradient(135deg, #24252e, #14151b);
+  --brass: linear-gradient(156deg, #fff0cc 2%, #ffdb99 59%, #f2b860);
   --rim: 1px solid #ffedc81c;
 }
 #root .app,
@@ -15,7 +15,9 @@
 }
 #root .app,
 #root .lobby {
-  background: radial-gradient(ellipse 75% 58% at 50% 31%, #203d34 0, #11241e 38%, #0a1311 73%, #070909 100%);
+  background:
+    radial-gradient(ellipse 80% 39% at 50% 0%, #111729, transparent),
+    linear-gradient(#05060a, #020204 60%, #050304);
   isolation: isolate;
   position: relative;
 }
@@ -29,20 +31,15 @@
   background:
     url(/grain.webp) repeat center/165px,
     repeating-linear-gradient(117deg, #fff2 0 1px, transparent 1px 3px);
-  opacity: 0.105;
+  opacity: 0.065;
   mix-blend-mode: soft-light;
 }
 #root .stage::before {
   content: '';
   pointer-events: none;
   position: absolute;
-  inset: 0 max(-12vw, calc(50% - 635px)) 16%;
-  border: 1px solid #d9bc762e;
-  border-radius: 48% / 37%;
-  box-shadow:
-    0 0 0 5px #0001,
-    0 0 0 6px #edd29810,
-    inset 0 0 90px #021a1240;
+  inset: 0;
+  background: radial-gradient(ellipse 50% 26% at 50% 85%, #d0540e11, transparent);
   mask-image: linear-gradient(transparent, #000 25%, #000 84%, transparent);
 }
 #root .app header .new,
@@ -51,7 +48,7 @@
 #root .stepper,
 #root .betTools button,
 #root .more {
-  background: linear-gradient(155deg, #ffffff0b, transparent 70%), #181c1b;
+  background: linear-gradient(155deg, #ffffff0b, transparent 70%), #191a21;
   border: var(--rim);
   box-shadow:
     inset 0 1px #fff1,
@@ -77,8 +74,6 @@
   background: var(--panel);
   border: var(--rim);
 }
-#root .front .profile::before,
-#root .front .profile::after,
 #root .front .seat-copy:before {
   content: none;
 }
@@ -87,7 +82,7 @@
   box-shadow: none;
   border: none;
   padding: 0;
-  gap: 12px;
+  gap: calc(var(--hero) * 0.32);
 }
 #root .front .face {
   background: radial-gradient(at top, #5e4a32, #15120d);
@@ -105,15 +100,30 @@
   gap: 6px;
   font-weight: 620;
 }
+#root .front .seat-copy .balance {
+  color: transparent;
+  font-weight: 800;
+}
 #root .front .stackLabel {
-  color: #c0c6bf;
+  color: #b7b5be;
   font: 500 0.86em var(--taste-sans);
 }
 #root .front .decision {
   margin-left: auto;
+  padding-left: min(5vw, 28px);
+  position: relative;
   text-align: right;
   flex: none;
   line-height: 1.12;
+}
+#root .decision::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(transparent, #ffdd9359, transparent);
 }
 #root .decision small {
   font-size: 14px;
@@ -123,36 +133,66 @@
 #root .decision strong {
   display: block;
   font: 800 min(30px, 6cqh, calc(158px / var(--digits))) / 1.23 var(--taste-display);
-  color: var(--green);
+  color: var(--ivory);
   letter-spacing: -0.04em;
 }
-#root .front .backs i:not(:has(.playing)) {
-  background: url(/back.svg) center/cover;
-  box-shadow: 0 4px 10px #0009;
+/* Ghost the physical pair behind the player's portrait. Reveal only on a fold or a scored hand. */
+#root .app .seat.front .watermark {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: -18% -50%;
+  pointer-events: none;
+  opacity: 0.21;
+  filter: saturate(0.69);
+  mask-image: radial-gradient(ellipse 58% 62% at 46% 46%, #000 20%, transparent 96%);
 }
-#root .reverse {
-  background: #0d1c19;
-  border-color: #ccb6835e;
-  box-shadow: inset 0 2px 5px #0008;
+#root .app .seat.front .watermark i {
+  width: calc(var(--hero) * 1.3);
+}
+#root .app .seat.front .watermark i:first-child {
+  transform: rotate(-21deg);
+}
+#root .app .seat.front .watermark i + i {
+  transform: rotate(13deg);
+  margin-left: calc(var(--hero) * -0.61);
+}
+#root .app[data-motion='fold'] .seat.front .watermark {
+  opacity: 0.92;
+  filter: none;
+  mask-image: none;
+  transition: opacity 0.15s;
+}
+#root .app .seat.front .profile {
+  position: relative;
+  gap: calc(var(--hero) * 0.33);
+}
+#root .app[data-avatars='false'] .seat.front .profile:has(.badge) {
+  padding-left: 0;
+}
+#root .app[data-avatars='false'] .seat.front .profile .badge {
+  position: static;
+  order: -1;
+  flex: none;
+}
+#root .app[data-avatars='false'] .seat.front .watermark {
+  opacity: 0.105;
 }
 #root .reverse:before {
-  filter: none;
-  opacity: 0.64;
+  opacity: 0.48;
+  filter: grayscale(0.53) sepia(0.09);
 }
 #root .arena .tableMirror {
-  opacity: 0.18;
-  filter: blur(1.4px);
+  opacity: 0.33;
+  filter: blur(1.2px);
 }
 #root .arena .pool {
-  background: radial-gradient(ellipse closest-side, #ce914743, #c7831c09 72%, transparent);
-  box-shadow: none;
+  background:
+    radial-gradient(ellipse 25% 30% at 50% 62%, #ffc36750, transparent),
+    radial-gradient(ellipse 44% 54% at 50% 60%, #b13a3245, #70112523 46%, transparent);
 }
-#root .arena .pool:before,
-#root .arena .pool:after,
-#root .arena .pile:before,
-#root .chips:before,
-#root .chips:after {
-  content: none;
+#root .arena .pool:after {
+  opacity: 0.68;
 }
 #root .pile .puck:not(.flight) {
   filter: drop-shadow(0 2px 1px #0007) saturate(1.06);
@@ -171,7 +211,7 @@
   color: var(--gold);
 }
 #root .chips .token:before {
-  opacity: 0.24;
+  opacity: 0.34;
 }
 #root .tray {
   margin-bottom: 0;
@@ -197,13 +237,24 @@
   min-height: 40px;
   padding-inline: 13px;
   gap: 6px;
-  background: #151b19;
+  background: #14151c;
   box-shadow: none;
   border: var(--rim);
   white-space: nowrap;
 }
 #root .side.all {
-  color: var(--gold);
+  background: linear-gradient(140deg, #653719, #2a1208);
+  border-color: #d39656;
+  box-shadow:
+    inset 0 1px #fff3,
+    0 0 16px #f278261c;
+  color: #ffda9d;
+}
+#root .tray .side {
+  border: 1px solid #ffffff26;
+}
+#root .tray .side.all {
+  border-color: #d39656;
 }
 #root .side svg {
   width: 16px;
@@ -248,24 +299,18 @@
     0 6px 22px #e3b98014;
 }
 #root .actions .holdHint {
-  font-weight: 570;
+  display: none;
+  font-weight: 610;
   text-transform: none;
   letter-spacing: 0;
   font-size: clamp(10px, 10cqw, 12px);
-  opacity: 0.82;
   white-space: nowrap;
 }
-#root .holdHint i {
-  display: none;
+#root .actions .hold[data-hint] .holdHint {
+  display: block;
 }
 #root .actions .hold[data-holding] .fill {
   border-right: 2px solid #fff6d5;
-}
-#root .hold[data-holding] .holdHint span {
-  display: none;
-}
-#root .hold[data-holding] .holdHint:after {
-  content: 'Slide off to cancel';
 }
 
 #root .matchOnly .tray {
@@ -286,9 +331,7 @@
     --hero: min(11cqh, 76px);
     gap: 20px;
     padding: 10px 22px;
-    border: var(--rim);
-    border-radius: 23px;
-    background: linear-gradient(120deg, #28241ff0, #131616e8);
+    background: none;
     min-width: 420px;
   }
   #root .seat.front .profile {
@@ -391,18 +434,15 @@
     min-height: 40px;
     gap: 4px;
     font-size: clamp(12px, 3.26vw, 14px);
-    padding: 0 1.6vw;
-    background: none;
-    border-color: transparent;
+    padding: 0 2.5vw;
+    border-radius: 24px;
   }
   #root .app .side.all {
     grid-column: 3;
     justify-self: end;
-    padding-inline: 0;
   }
   #root .app .side.undo {
     justify-self: start;
-    padding-inline: 0;
   }
   #root .app .betContext {
     grid-column: 2;
@@ -453,9 +493,17 @@
   #root .app .hold .command svg {
     display: none;
   }
+  #root .app .hold.fold .command svg,
+  #root .app .hold.call:not(.long, .lastCall) .command svg,
+  #root .app .edit .hold:not(.long) .command svg {
+    display: block;
+    width: 1em;
+    height: 1em;
+  }
   #root .app .hold .command {
     letter-spacing: -0.035em;
     font-size: min(14.2cqw, 17px);
+    gap: 0.26em;
   }
   #root .app .hold.long .command {
     font-size: min(12.1cqw, 16px);
@@ -476,18 +524,15 @@
     height: 100%;
   }
   #root .app .seat.front {
-    --hero: min(13.4vw, 13cqh, 71px);
+    --hero: min(17vw, 14.8cqh, 81px);
     width: min(92vw, 510px);
     max-width: none;
     gap: min(3.5vw, 18px);
-    padding: 0 3.7vw;
-    border-radius: clamp(15px, 5vw, 24px);
+    padding: 0 min(5.6vw, 29px);
     height: min(25cqh, 118px);
-    background: linear-gradient(115deg, #3b3023fa, #201f1bf5 45%, #161917f5);
-    border: 1px solid #e7c48a42;
-    box-shadow:
-      inset 0 1px #fff1,
-      0 7px 18px #0003;
+    background: none;
+    border: none;
+    box-shadow: none;
   }
   #root .app .front .profile {
     flex: 1;
@@ -506,7 +551,7 @@
     line-height: 1.2;
   }
   #root .app .seat.front .seat-copy b {
-    font-size: clamp(16px, min(5.15vw, 5.6cqh), 26px);
+    font-size: clamp(16px, min(6vw, 6.5cqh), 26px);
     letter-spacing: -0.04em;
   }
   #root .app .front .seat-copy > span:not(.status),
@@ -532,14 +577,14 @@
     width: min(12.4vw, 11.4cqh, 63px);
   }
   #root .app[data-focus='true']:not(:has(.winner:not(.front))) #pot:has(.pile) {
-    --size: min(16vw, 12.15cqh, 79px);
+    --size: min(17.5vw, 13.5cqh, 85px);
     top: 68%;
     transform: translateY(-50%);
     gap: 1.6cqh;
   }
   #root .app[data-focus='true'] .potLabel {
-    flex-direction: column;
-    gap: 2px;
+    flex-direction: row;
+    gap: 9px;
   }
   #root .app[data-focus='true'] #pot .eyebrow {
     font-size: clamp(10px, 2.6cqh, 14px);
@@ -651,9 +696,6 @@
   }
 }
 
-#root .board:before {
-  background: none;
-}
 #root .swipe i {
   width: 14%;
 }
@@ -663,10 +705,6 @@
 #root .app .seat.front .badge {
   bottom: -6px;
   left: -4px;
-}
-#root .app[data-avatars='false'] .seat.front .badge {
-  left: calc(-1 * var(--hero) * 0.55);
-  bottom: -6px;
 }
 #root .app .receipt {
   display: flex;
@@ -808,7 +846,7 @@
 
 /* Shared room surfaces */
 #root .lobby {
-  background: radial-gradient(ellipse 82% 57% at 56% 25%, #1b362d, #0b1815 55%, #070a09 98%);
+  background: radial-gradient(ellipse 82% 57% at 56% 25%, #151d32, #08090e 55%, #030305 98%);
 }
 #root .showpiece {
   background: radial-gradient(ellipse 40% 41%, #fba94938, transparent);
@@ -852,7 +890,7 @@
   color: #c7cec7;
 }
 #root .lobby .tabs {
-  background: linear-gradient(140deg, #202622f5, #121815f7);
+  background: linear-gradient(140deg, #23242bf5, #101116f7);
   border: var(--rim);
   border-radius: 23px;
 }
@@ -874,7 +912,7 @@
 }
 #root .lobbyPage .surfaceBox,
 #root .totals {
-  background: linear-gradient(138deg, #222824db, #121614f2);
+  background: linear-gradient(138deg, #24252cdb, #121317f2);
   border: var(--rim);
   border-radius: 20px;
   box-shadow:
@@ -964,16 +1002,16 @@
 }
 #root .activityTop select,
 #root .sheet input {
-  background: #0b100e;
+  background: #070709;
   border: var(--rim);
 }
 #root .sheet {
-  background: radial-gradient(ellipse 115% 45% at top left, #28322c, transparent), #141816;
+  background: radial-gradient(ellipse 115% 45% at top left, #272a36, transparent), #131419;
   color: var(--ivory);
   border: var(--rim);
 }
 #root .sheet footer {
-  background: #141816;
+  background: #131419;
 }
 #root .sheet .dialogTitle {
   padding-bottom: 12px;
@@ -1000,16 +1038,16 @@
 #root .sheet .guideTabs,
 #root .sheet .streetTabs,
 #root .sheet .suitTabs {
-  background: #090e0c;
+  background: #090a0e;
 }
 #root .sheet .lessonTable {
-  background: radial-gradient(ellipse at center, #315545, #11261e);
+  background: radial-gradient(ellipse at center, #263456, #0f1220);
   border: var(--rim);
   box-shadow: inset 0 0 24px #0004;
 }
 #root .sheet .handGuide section {
   border: var(--rim);
-  background: #0a13105c;
+  background: #0a0c145c;
   border-radius: 16px;
   padding: 14px;
   margin-bottom: 10px;
@@ -1021,13 +1059,13 @@
   color: var(--gold);
 }
 #root .sheet .deckRanks button {
-  background: linear-gradient(#333a36, #242a27);
+  background: linear-gradient(#33353f, #24252d);
   box-shadow:
     inset 0 1px #fff1,
     0 2px 2px #0003;
 }
 #root .sheet .emptyCard {
-  background: #0e1411;
+  background: #0e0f14;
   border-color: #eee6d647;
 }
 #root .sheet .cardPicker [aria-pressed='true'] .emptyCard {
@@ -1183,7 +1221,7 @@
   }
   #root .app .arena .seat.front .seat-copy > span:not(.status),
   #root .app .arena .seat.front .seat-copy .balance {
-    font-size: min(3.8vw, 17px, calc(36vw / var(--length)));
+    font-size: min(5vw, 22px, calc(36vw / var(--length)));
   }
 }
 @media (max-width: 740px) and (orientation: portrait) and (max-height: 645px) {
@@ -1201,16 +1239,9 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #root .app[data-instant='false'] .seat.front {
-    transition:
-      box-shadow 0.2s ease,
-      border-color 0.22s;
-  }
-  #root .app[data-instant='false'] .seat.front:has(.decision[data-sizing='true']) {
-    border-color: #e5ba726e;
-    box-shadow:
-      inset 0 1px #fff1,
-      0 0 25px #dc973615;
+  #root .app[data-instant='false'] .decision[data-sizing='true'] strong {
+    color: var(--gold);
+    text-shadow: 0 0 19px #dc97364d;
   }
   #root .app[data-motion='all'] .stage::before,
   #root .app[data-motion='win'] .stage::before {
@@ -1334,10 +1365,6 @@
   bottom: calc(50% - var(--hero) * 0.55);
   left: -5px;
 }
-#root .app[data-avatars='false'] .front .profile .badge {
-  bottom: calc(50% - var(--hero) * 0.6);
-  left: calc(-1 * var(--hero) * 0.7);
-}
 #root .app .front.winner .profile .status {
   color: var(--gold);
 }
@@ -1373,7 +1400,7 @@
 }
 @media (orientation: portrait) and (max-height: 710px) {
   #root .app[data-focus='true']:not(:has(.winner:not(.front))) #pot:has(.pile) {
-    --size: 11.45cqh;
+    --size: 12.7cqh;
   }
   #root .app .receipt {
     gap: 1.7cqh;

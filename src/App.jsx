@@ -485,7 +485,20 @@ function App() {
         }}
       >
         {page !== 'table' ? (
-          <Lobby {...{ page, go, t, open, enabled, toggle, prefs, change, install, play }} />
+          <Lobby
+            {...{
+              page,
+              go,
+              t,
+              open,
+              enabled,
+              toggle,
+              prefs,
+              change,
+              install,
+              play,
+            }}
+          />
         ) : (
           <>
             <header>
@@ -493,7 +506,12 @@ function App() {
                 <img src={asset('/mark.svg')} alt="" />
                 All In
               </button>
-              <div className="info" style={{ '--blind-digits': fmt(g.small).length + fmt(g.big).length + 3 }}>
+              <div
+                className="info"
+                style={{
+                  '--blind-digits': fmt(g.small).length + fmt(g.big).length + 3,
+                }}
+              >
                 <span>
                   Hand <b>#{g.hand}</b>
                 </span>
@@ -522,7 +540,9 @@ function App() {
                 >
                   <Users />
                   <span>
-                    {g.phase !== 'done' && <>{g.players.filter((p) => !p.fold).length} / </>}
+                    {g.phase !== 'done' && g.players.some((p) => p.fold) && (
+                      <>{g.players.filter((p) => !p.fold).length} / </>
+                    )}
                     {g.players.length}
                   </span>
                 </button>

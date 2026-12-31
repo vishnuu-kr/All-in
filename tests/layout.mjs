@@ -19,11 +19,17 @@ const sizes = [
 mkdirSync('.qa', { recursive: true })
 const errors = []
 const b = await chromium.launch({ channel: 'chrome' })
-const p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+const p = await b.newPage({
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+})
 p.on('pageerror', (e) => errors.push(e.message))
 await p.goto((process.env.APP_URL || 'http://localhost:4173/') + '#table')
 await p.waitForSelector('.front')
-await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}' })
+await p.addStyleTag({
+  content: '*{animation:none!important;transition:none!important}',
+})
 await p.evaluate(() => document.fonts.ready)
 const base = createGame({
   players: ['Alex', 'Mia', 'Leo', 'Sophie', 'Jake', 'Zoe'].map((name, i) => ({
@@ -62,7 +68,9 @@ for (const [mode, game] of Object.entries({
   await p.reload()
   await p.waitForSelector('.front')
   await p.evaluate(() => document.fonts.ready)
-  await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}' })
+  await p.addStyleTag({
+    content: '*{animation:none!important;transition:none!important}',
+  })
   for (const [width, height] of sizes) {
     await p.setViewportSize({ width, height })
     const notched = (height >= 812 && width < 500) || (width >= 812 && height < 500)
@@ -82,7 +90,7 @@ for (const [mode, game] of Object.entries({
       const pos = (el) => el.getBoundingClientRect()
       const r = (sel) => pos(document.querySelector(sel))
       for (const el of document.querySelectorAll(
-        '.front,.front .profile,.side,.chips button,.actions button,.hold .command,.balance,.front .status,.info,nav,.brand,.board,.front .backs',
+        '.front,.front .profile,.side,.chips button,.actions button,.hold .command,.balance,.front .status,.info,nav,.brand,.board,.front .face,.front .decision',
       )) {
         const a = pos(el)
         if (a.left < -0.5 || a.right > innerWidth + 1 || a.bottom > innerHeight || a.top < 0)
@@ -96,11 +104,11 @@ for (const [mode, game] of Object.entries({
         ['.front .profile', '.side.all'],
         ['.front .profile', '.chips'],
         ['.front .profile', '.potLabel'],
-        ['.front .backs', '.potLabel'],
+        ['.front .face', '.potLabel'],
         ['.potLabel', '.side.all'],
         ['.brand', 'nav'],
-        ['.front .profile', '.front .backs'],
-        ['.front .backs', '.chips'],
+        ['.front .seat-copy', '.front .decision'],
+        ['.front .face', '.chips'],
         ['.board', '.potLabel'],
       ]) {
         const x = r(a),

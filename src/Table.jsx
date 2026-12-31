@@ -167,7 +167,7 @@ function Seat({ g, i, n, open, transition, draft }) {
       onClick={() => open('players')}
     >
       {!p.fold && (
-        <span className="backs" aria-hidden="true">
+        <span className={front && !g.showdown ? 'backs watermark' : 'backs'} aria-hidden="true">
           {front && g.showdown ? (
             g.showdown.hands[i].hole.map((card) => (
               <i key={card}>
@@ -413,6 +413,7 @@ function Controls({ t, open, amount, setAmount }) {
   const [colors, setColors] = useState([])
   const [counts, setCounts] = useState({})
   const [draftSteps, setDraftSteps] = useState([])
+  const [suggested, setSuggested] = useState(false)
   const p = g.players[g.turn]
   const { call, min, max, canRaise } = options(g)
   const verb = g.price ? 'Raise' : 'Bet'
@@ -421,7 +422,9 @@ function Controls({ t, open, amount, setAmount }) {
   const allIn = (origins) => {
     if (canRaise) act({ type: 'raise', amount: max, origins })
   }
-  const target = (i) => Math.min(max, (editing ? +amount : g.price) + g.chips[i])
+  // The displayed minimum is a suggestion. Only chips and deliberate edits count toward a total.
+  const chipTotal = (i) => (editing && !suggested ? +amount : 0) + g.chips[i]
+  const target = (i) => Math.min(max, chipTotal(i))
   const rack = useRack({
     busy: !!t.transition,
     allIn,
@@ -448,11 +451,17 @@ function Controls({ t, open, amount, setAmount }) {
         addChip(null, i)
         return
       }
-      act({ type: 'raise', amount: total, colors: [i, ...colors], origins })
+      act({
+        type: 'raise',
+        amount: total,
+        colors: chipTotal(i) > max ? [] : [i, ...colors],
+        origins,
+      })
     },
   })
   if (g.phase !== 'betting') return <Finish t={t} open={open} />
-  function adjust(n) {
+  function adjust(n, suggestion = false) {
+    setSuggested(suggestion)
     setDraftSteps([])
     setAmount(n)
     setColors([])
@@ -462,6 +471,7 @@ function Controls({ t, open, amount, setAmount }) {
     const step = draftSteps.at(-1)
     if (!step) return
     setAmount(step.amount)
+    setSuggested(step.suggested)
     setColors(step.colors)
     setCounts(step.counts)
     setDraftSteps(draftSteps.slice(0, -1))
@@ -487,8 +497,9 @@ function Controls({ t, open, amount, setAmount }) {
       )
     }
     sound('chip' + i)
-    setDraftSteps((previous) => [...previous.slice(-99), { amount, colors, counts }])
-    const total = (editing ? +amount : g.price) + g.chips[i]
+    setDraftSteps((previous) => [...previous.slice(-99), { amount, colors, counts, suggested }])
+    const total = chipTotal(i)
+    setSuggested(false)
     setAmount(Math.min(total, max))
     setCounts(total > max ? {} : { ...counts, [i]: (counts[i] || 0) + 1 })
     setColors(total > max ? [] : [...colors.slice(-31), i])
@@ -523,15 +534,10 @@ function Controls({ t, open, amount, setAmount }) {
                 <span className="leftover">{fmt(max - Number(amount))} left</span>
               </>
             ) : (
-              <b>
-                {+amount < min ? 'Minimum ' : 'Maximum '}
-                {totalAmount}
-              </b>
+              <b>{+amount < min ? 'Add ' + fmt(min - +amount) + ' more' : 'Maximum ' + totalAmount}</b>
             )
-          ) : canRaise ? (
-            <span>Tap to add · Push to bet</span>
           ) : (
-            <b>{call === p.stack ? 'Calling uses your full stack' : 'Raising is closed'}</b>
+            !canRaise && <b>{call === p.stack ? 'Calling uses your full stack' : 'Raising is closed'}</b>
           )}
         </div>
         {canRaise && (
@@ -541,7 +547,7 @@ function Controls({ t, open, amount, setAmount }) {
                 key={v}
                 aria-label={'Add ' + fmt(v) + ' chips'}
                 title={'Tap to add ' + fmt(v) + ' or push toward the pot to bet'}
-                disabled={!canRaise || (editing && +amount === max)}
+                disabled={!canRaise || (editing && !suggested && +amount === max)}
                 {...rack(i)}
                 data-selected={!!counts[i] || undefined}
               >
@@ -564,7 +570,7 @@ function Controls({ t, open, amount, setAmount }) {
             onClick={() => allIn()}
           >
             <Zap fill="currentColor" />
-            <span>All in now</span>
+            <span>All in</span>
           </button>
         )}
       </div>
@@ -587,7 +593,7 @@ function Controls({ t, open, amount, setAmount }) {
                 aria-pressed={+amount === value}
                 title={label + ' · ' + fmt(value)}
                 onClick={() => {
-                  adjust(value)
+                  adjust(value, label === 'Min')
                   sound('select')
                 }}
               >
@@ -606,7 +612,7 @@ function Controls({ t, open, amount, setAmount }) {
           <ChevronsUp size={16} />
           <span>
             <span className="up">Swipe up</span>
-            <span className="left">Swipe left</span> here for all in
+            <span className="left">Swipe left</span> for all in
           </span>
           <i />
         </div>
@@ -614,7 +620,11 @@ function Controls({ t, open, amount, setAmount }) {
       {editing ? (
         <div className="actions edit">
           <div className="stepper">
-            <button aria-label="Decrease" onClick={() => adjust(Math.max(min, +amount - g.small))}>
+            <button
+              aria-label="Decrease"
+              disabled={+amount <= min}
+              onClick={() => adjust(Math.max(min, +amount - g.small))}
+            >
               <Minus />
             </button>
             <label>
@@ -669,7 +679,7 @@ function Controls({ t, open, amount, setAmount }) {
               amount={fmt(min)}
               label={verb}
               onTap={() => {
-                adjust(min)
+                adjust(min, true)
                 sound('select')
               }}
               onCommit={submit}
