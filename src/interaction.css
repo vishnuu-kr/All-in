@@ -165,9 +165,6 @@
   .app .chips button {
     width: 18.1%;
   }
-  .app .chips .token:before {
-    opacity: 0.45;
-  }
   .app .swipe:not(.betTools .swipe),
   .app .betTools {
     height: clamp(40px, 5.9dvh, 54px);

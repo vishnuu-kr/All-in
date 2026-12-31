@@ -241,20 +241,33 @@
   top: auto;
   bottom: calc(9cqw + var(--top) * var(--pitch));
 }
-#root .chips .liveToken::before,
+/* The rim light tracks the top chip, even on an almost empty stack. */
+.chips .clay:first-of-type::before {
+  content: '';
+  position: absolute;
+  inset: -38% -28% -28%;
+  transform: translateY(calc(-1 * var(--top) * var(--pitch)));
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side, var(--shine) 12%, transparent 99%);
+  opacity: 0.18;
+}
+.chips .liveToken::before,
 .awardRack .liveToken::before {
   content: '';
   position: absolute;
-  inset: 99% 0 auto;
+  inset: calc(100% - 3cqw) 0 auto;
   width: 100%;
   height: auto;
   aspect-ratio: 4 / 3;
   background: var(--skin) no-repeat 0 0 / 400% 100%;
-  transform: scaleY(-0.52);
-  transform-origin: center 34%;
-  mask-image: linear-gradient(transparent 45%, #000);
-  opacity: 0.34;
-  filter: blur(1.2px);
+  transform: scaleY(-0.48) translateY(-100%);
+  transform-origin: center top;
+  mask-image: linear-gradient(transparent 40%, #0005 73%, #000 100%);
+  opacity: 0.32;
+  filter: blur(1.3px);
+}
+.editing .chips .liveToken::before {
+  mask-image: linear-gradient(transparent 62%, #000 100%);
 }
 .previewRack .liveToken {
   aspect-ratio: 1 / 0.9;
@@ -291,7 +304,6 @@
   opacity: 1;
 }
 #root .app[data-motion='all'] .chips button::before,
-#root .app[data-motion='all'] .chips button::after,
 #root .app[data-motion='all'] .times {
   opacity: 0;
 }
@@ -792,9 +804,6 @@
   }
 }
 
-#root .swipe i {
-  width: 14%;
-}
 #root .swipe {
   white-space: nowrap;
 }
@@ -1429,7 +1438,7 @@
   background: linear-gradient(95deg, #85ccad50, #6ecbaad9);
 }
 #root .app .chips button[data-selected] .token {
-  filter: drop-shadow(0 2px 5px #f7c47c55) brightness(1.13);
+  filter: drop-shadow(0 -1px 4px #f7c47c38) brightness(1.1);
 }
 #root .app .arena .front .seat-copy b {
   width: auto;

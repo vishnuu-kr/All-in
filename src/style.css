@@ -2044,9 +2044,6 @@ nav {
   -webkit-touch-callout: none;
   touch-action: none;
 }
-.chips button[data-selected] {
-  filter: drop-shadow(0 0 10px #ffbd5955);
-}
 .chips button:enabled:active {
   scale: 0.94;
   filter: brightness(1.22) drop-shadow(0 0 11px #ffcd7266);
@@ -2097,15 +2094,6 @@ nav {
 }
 .swipe .left {
   display: none;
-}
-.swipe i {
-  width: 21%;
-  margin: 0 6px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #f2b75d69);
-}
-.swipe i:last-child {
-  rotate: 180deg;
 }
 .swipe svg {
   color: #f9c771;
@@ -2483,24 +2471,13 @@ nav {
   position: relative;
   align-items: end;
 }
-.chips::before,
-.chips::after {
+.chips::before {
   content: '';
   position: absolute;
   pointer-events: none;
   z-index: -1;
-}
-.chips::before {
-  inset: -100% -24% -28%;
-  background:
-    radial-gradient(ellipse 49% 48% at 52% 79%, #ffc88235, #d5541326 38%, transparent 99%),
-    radial-gradient(ellipse 48% 69% at 55% 58%, #f2672119, transparent 95%);
-}
-.chips::after {
-  inset: auto -12% 14%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #efa85891 26%, #fff7d7bd, #efa85891 74%, transparent);
-  box-shadow: 0 -2px 15px #ff804a59;
+  inset: -28% -14% -26%;
+  background: radial-gradient(ellipse 49% 49% at 50% 50%, #bd774622, transparent);
 }
 .chips button::before {
   content: '';
@@ -2511,21 +2488,6 @@ nav {
 }
 .chips .token {
   filter: drop-shadow(0 4px 4px #000a) saturate(1.08);
-}
-.chips button[data-selected] .token {
-  translate: 0 -5%;
-  filter: drop-shadow(0 4px 6px #ffaa4455) brightness(1.14);
-}
-.chips button[data-selected]::after {
-  content: '';
-  position: absolute;
-  left: 20%;
-  right: 20%;
-  bottom: 0;
-  height: 2px;
-  border-radius: 50%;
-  background: #ffe3a8;
-  box-shadow: 0 0 9px #ff951c;
 }
 @media (prefers-reduced-motion: no-preference) {
   .chips button[data-selected] .token:after {

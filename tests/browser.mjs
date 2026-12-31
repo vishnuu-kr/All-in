@@ -118,10 +118,11 @@ try {
     })
   assert.ok(launch[0] - launch.at(-1) > height * 0.25, 'A raise must cross the table from the rack')
   assert.ok(Math.min(...launch) < launch.at(-1), 'Chip bounces before settling')
-  await p.waitForTimeout(155)
+  // Check the outgoing rack before screenshot capture can run into the next turn.
+  await p.waitForFunction(() => document.querySelector('.front .balance')?.textContent === '9,400')
+  assert.equal(await p.locator('.chips .clay:visible').count(), 30)
   assert.match(await p.locator('.front').innerText(), /Alex/)
   await shot(p, 'betting')
-  assert.equal(await p.locator('.chips .clay:visible').count(), 30)
   await front(p, 'Mia')
   assert.ok((await count(p)) > blinds)
   assert.equal(await p.locator('#pot strong').innerText(), '750')

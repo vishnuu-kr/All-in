@@ -648,13 +648,11 @@ function Controls({ t, open, amount, setAmount }) {
         </div>
       ) : canRaise ? (
         <div className="swipe" aria-hidden="true" {...rack(null)}>
-          <i />
           <ChevronsUp size={16} />
           <span>
             <span className="up">Swipe up</span>
             <span className="left">Swipe left</span> {guardAllIn ? 'to prepare all in' : 'for all in'}
           </span>
-          <i />
         </div>
       ) : null}
       {editing ? (

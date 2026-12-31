@@ -223,13 +223,6 @@
 .puck:not(.flight) {
   filter: drop-shadow(0 1px 1px #000a) saturate(1.16);
 }
-.chips:before {
-  mask-image: linear-gradient(black 76%, transparent 100%);
-  background:
-    radial-gradient(ellipse 51% 42% at 50% 81%, #ffc48242, #e8752533 43%, transparent 94%),
-    radial-gradient(ellipse 47% 56% at 43% 66%, #ae271839, transparent),
-    radial-gradient(ellipse 53% 33% at 53% 86%, #7380b73d, transparent);
-}
 .chips button:nth-of-type(1) {
   --shine: #ff404b;
 }
@@ -244,31 +237,6 @@
 }
 .chips button:nth-of-type(5) {
   --shine: #ffae26;
-}
-.chips button:before {
-  inset: -16% -14% -6%;
-  background:
-    radial-gradient(ellipse 53% 12% at 50% 91%, #000e 33%, transparent),
-    radial-gradient(
-      ellipse 50% 52% at 50% 50%,
-      color-mix(in srgb, var(--shine) 33%, transparent),
-      transparent
-    );
-}
-.chips .token:before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 99%;
-  width: 100%;
-  height: 100%;
-  background: var(--mirror) center/contain no-repeat;
-  transform: scaleY(-0.52);
-  transform-origin: center 33.33%;
-  mask-image: linear-gradient(transparent 52%, #000b);
-  opacity: 0.6;
-  pointer-events: none;
-  filter: blur(1.3px);
 }
 .chips .token b {
   font-family: var(--taste-sans);
@@ -293,15 +261,6 @@
 .swipe {
   position: relative;
   isolation: isolate;
-}
-.swipe:before {
-  content: '';
-  position: absolute;
-  width: 58%;
-  height: 69%;
-  z-index: -1;
-  border-radius: 999px;
-  background: linear-gradient(95deg, transparent, #241710dc 22% 78%, transparent);
 }
 .swipe svg {
   color: #ffd28d;
@@ -648,9 +607,6 @@
     width: 100%;
     white-space: nowrap;
   }
-  .swipe i {
-    width: 14%;
-  }
   .actions.twoChoices .command {
     font-size: 14px;
   }
@@ -934,10 +890,6 @@
 }
 
 /* Keep the flight origin and the denomination clear of the mirrored surface. */
-.app .chips .token:before {
-  mask-image: linear-gradient(transparent 50%, #000);
-  opacity: 0.65;
-}
 @media (orientation: portrait) and (max-width: 740px) {
   .app[data-focus='true'] #pot .potLabel {
     gap: 7px;
@@ -1013,10 +965,6 @@
 }
 .app[data-ready='true'] .dragMessage span {
   color: var(--green);
-}
-.chips button[data-selected] .token {
-  translate: none;
-  filter: brightness(1.09);
 }
 .chips .times {
   background: linear-gradient(140deg, #fffae6, #ffce75);
@@ -1197,9 +1145,6 @@
   background: linear-gradient(160deg, #492b16, #271709);
   border-color: #835428;
   color: #ffdf9b;
-}
-.betTools .swipe:before {
-  display: none;
 }
 .betTools button:active {
   color: #ffd68a;
