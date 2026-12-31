@@ -1,14 +1,14 @@
 
 const prefix='allin-'+self.registration.scope+'-'
-const name=prefix+'mybm0pcr'
-const files=["./app.webmanifest","./back.svg","./cascade.wav","./click.wav","./display.woff2","./face0.webp","./face1.webp","./face2.webp","./face3.webp","./face4.webp","./face5.webp","./face6.webp","./face7.webp","./face8.webp","./flip.wav","./grain.webp","./hero.webp","./icon-192.png","./icon-512.png","./index.html","./inter-LICENSE.txt","./manrope-LICENSE.txt","./mark.svg","./pot0.webp","./pot1.webp","./pot2.webp","./pot3.webp","./pot4.webp","./rack-layer0.webp","./rack-layer1.webp","./rack-layer2.webp","./rack-layer3.webp","./rack-layer4.webp","./rack0.webp","./rack1.webp","./rack2.webp","./rack3.webp","./rack4.webp","./text.woff2","./assets/index-DzKH5swT.js","./assets/index-lCIc0uOw.css"]
+const name=prefix+'mybm606o'
+const files=["./app.webmanifest","./back.svg","./cascade.wav","./click.wav","./display.woff2","./face0.webp","./face1.webp","./face2.webp","./face3.webp","./face4.webp","./face5.webp","./face6.webp","./face7.webp","./face8.webp","./flip.wav","./grain.webp","./hero.webp","./icon-192.png","./icon-512.png","./index.html","./inter-LICENSE.txt","./manrope-LICENSE.txt","./mark.svg","./pot0.webp","./pot1.webp","./pot2.webp","./pot3.webp","./pot4.webp","./rack-layer0.webp","./rack-layer1.webp","./rack-layer2.webp","./rack-layer3.webp","./rack-layer4.webp","./rack0.webp","./rack1.webp","./rack2.webp","./rack3.webp","./rack4.webp","./text.woff2","./assets/index-DkTAxkCd.js","./assets/index-lCIc0uOw.css"]
 self.addEventListener('install',event=>event.waitUntil(caches.open(name).then(cache=>cache.addAll(files.map(path=>new Request(path,{cache:"reload"}))))))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==name).slice(0,-1).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
 self.addEventListener('message',event=>{
  if(event.data==='apply')event.waitUntil(self.skipWaiting())
  if(event.data==='verify')event.waitUntil(caches.open(name).then(async c=>{
    const present=new Set((await c.keys()).map(r=>r.url))
-   event.ports[0].postMessage(files.every(path=>present.has(new URL(path,self.registration.scope).href))?'mybm0pcr':null)
+   event.ports[0].postMessage(files.every(path=>present.has(new URL(path,self.registration.scope).href))?'mybm606o':null)
  }))
 })
 self.addEventListener('fetch',event=>{
