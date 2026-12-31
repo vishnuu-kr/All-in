@@ -396,31 +396,3 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
     </div>
   )
 }
-export function Ranks() {
-  const ranks = [
-    ['Royal flush', 'A K Q J 10, same suit'],
-    ['Straight flush', 'Five consecutive cards of one suit'],
-    ['Four of a kind', 'Four cards of equal rank'],
-    ['Full house', 'Three of a kind and a pair'],
-    ['Flush', 'Five cards of one suit'],
-    ['Straight', 'Five consecutive cards'],
-    ['Three of a kind', 'Three cards of equal rank'],
-    ['Two pair', 'Two different pairs'],
-    ['One pair', 'Two cards of equal rank'],
-    ['High card', 'Highest unmatched card'],
-  ]
-  return (
-    <>
-      <p>Best five cards from your two cards and the board. An ace can be low in a five-high straight.</p>
-      {ranks.map(([name, detail], i) => (
-        <div className="rankRow" key={name}>
-          <small>{i + 1}</small>
-          <span>
-            {name}
-            <small>{detail}</small>
-          </span>
-        </div>
-      ))}
-    </>
-  )
-}

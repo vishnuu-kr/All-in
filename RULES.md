@@ -1,10 +1,10 @@
 # All In · game plan
 
-A companion for no-limit Texas Hold’em with physical cards and integer play chips. The deck, board and judgment of hands stay with the people playing.
+A companion for no-limit Texas Hold’em with physical cards and integer play chips. Players deal physical cards and can choose winners manually or enter the board and live hands for automatic evaluation at showdown.
 
 ## Decisions from existing apps
 
-- [Chips of Fury](https://chipsoffury.com/virtual-poker-chips/) automates the blinds and pot math while people choose the winner. Use that division of labor.
+- [Chips of Fury](https://chipsoffury.com/virtual-poker-chips/) automates the blinds and pot math while people choose the winner.
 - [Poker Chips Royale](https://pokerchipsroyale.com/) and [PokerPro](https://pokerpro.tools/tools/virtual-poker-chips) illustrate shared tracking. Keep the complete game on one device.
 - [EasyPoker](https://easy.poker/iphone-duo-poker-app/) illustrates a foldable table. Keep the table above the chip controls.
 

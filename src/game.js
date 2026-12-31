@@ -1,3 +1,4 @@
+import { resolveCards } from './hands.js'
 export const streets = ['Pre-flop', 'Flop', 'Turn', 'River']
 export const format = (n) => n.toLocaleString('en-US')
 export const sum = (players, key) => players.reduce((n, p) => n + p[key], 0)
@@ -78,6 +79,8 @@ function deal(g) {
   g.price = g.big
   g.increment = g.big
   delete g.board
+  delete g.showdown
+  delete g.draftCards
   delete g.pile
   g.pots = []
   g.wins = []
@@ -148,6 +151,7 @@ function finish(g, sole) {
   return g
 }
 function award(g, choices) {
+  delete g.draftCards
   requireThat(Array.isArray(choices) && choices.length === g.pots.length)
   const ps = g.players
   const rank = (i) => (i + ps.length - g.dealer - 1) % ps.length
@@ -167,7 +171,14 @@ function award(g, choices) {
       const win = g.wins.find((w) => w.i === i)
       if (win) win.amount += share
       else g.wins.push({ i, amount: share })
-      log(g, ps[i].name + ' wins ' + format(share) + (j ? ' · side pot ' + j : ''))
+      log(
+        g,
+        ps[i].name +
+          ' wins ' +
+          format(share) +
+          (j ? ' · side pot ' + j : '') +
+          (g.showdown ? ' · ' + g.showdown.hands[i].name : ''),
+      )
     })
   })
   for (const { i } of g.wins) ps[i].handsWon = (ps[i].handsWon || 0) + 1
@@ -203,7 +214,11 @@ export function move(state, action) {
   const g = structuredClone(state)
   const { type, amount } = action
   const ps = g.players
-  if (g.phase === 'showdown' && type === 'award') return award(g, action.winners)
+  if (g.phase === 'showdown' && type === 'award') {
+    if (!action.cards) return award(g, action.winners)
+    g.showdown = resolveCards(g.pots, action.cards)
+    return award(g, g.showdown.winners)
+  }
   if (g.phase === 'done') {
     if (type === 'next') return deal(g)
     requireThat(type === 'rebuy' && validAmount(amount) && Number.isInteger(action.i) && ps[action.i])

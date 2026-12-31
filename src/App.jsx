@@ -27,7 +27,8 @@ import './tokens.css'
 import './style.css'
 import './studio.css'
 import './interaction.css'
-import { Lobby, Ranks, usePrefs, usePage, useAwake } from './Lobby'
+import { CardPicker, CardReport, Guide, Ranks } from './Cards'
+import { Lobby, usePrefs, usePage, useAwake } from './Lobby'
 
 function NumberField({ value, onChange, ...attrs }) {
   return (
@@ -256,7 +257,8 @@ function Players({ t, notify }) {
     </>
   )
 }
-function Results({ t, hide }) {
+function Results({ t, hide, enterCards }) {
+  const [automatic, setAutomatic] = useState(enterCards || !!t.game.draftCards)
   const g = t.game
   const [selected, setSelected] = useState(g.pots.map((p) => (p.eligible.length === 1 ? p.eligible : [])))
   if (g.phase === 'done')
@@ -269,6 +271,7 @@ function Results({ t, hide }) {
             <b className="push mint">+{fmt(amount)}</b>
           </div>
         ))}
+        {g.showdown && <CardReport game={g} report={g.showdown} />}
         <button className="primary wide" onClick={hide}>
           Done
         </button>
@@ -276,44 +279,58 @@ function Results({ t, hide }) {
     )
   return (
     <>
-      <p>Select the best hand for each pot. Select multiple players to split a tie.</p>
-      {g.pots.map(({ amount, eligible }, j) => (
-        <div key={j}>
-          <h3>
-            {j ? 'Side pot ' + j : 'Main pot'} · {fmt(amount)}
-          </h3>
-          {eligible.map((i) => (
-            <button
-              key={i}
-              className={'row pick ' + (selected[j].includes(i) ? 'picked' : '')}
-              disabled={eligible.length === 1}
-              onClick={() =>
-                setSelected(
-                  selected.map((ids, k) =>
-                    k !== j ? ids : ids.includes(i) ? ids.filter((n) => n !== i) : [...ids, i],
-                  ),
-                )
-              }
-            >
-              <Face p={g.players[i]} />
-              {g.players[i].name}
-              {selected[j].includes(i) && <Check className="push" />}
-            </button>
-          ))}
-        </div>
-      ))}
-      <footer>
-        <button
-          disabled={selected.some((ids) => !ids.length)}
-          className="primary"
-          onClick={() => {
-            t.act({ type: 'award', winners: selected })
-            hide()
-          }}
-        >
-          Award chips
+      <div className="guideTabs">
+        <button aria-pressed={!automatic} onClick={() => setAutomatic(false)}>
+          Choose manually
         </button>
-      </footer>
+        <button aria-pressed={automatic} onClick={() => setAutomatic(true)}>
+          Enter cards
+        </button>
+      </div>
+      {automatic ? (
+        <CardPicker t={t} hide={hide} />
+      ) : (
+        <>
+          <p>Select the best hand for each pot. Select multiple players to split a tie.</p>
+          {g.pots.map(({ amount, eligible }, j) => (
+            <div key={j}>
+              <h3>
+                {j ? 'Side pot ' + j : 'Main pot'} · {fmt(amount)}
+              </h3>
+              {eligible.map((i) => (
+                <button
+                  key={i}
+                  className={'row pick ' + (selected[j].includes(i) ? 'picked' : '')}
+                  disabled={eligible.length === 1}
+                  onClick={() =>
+                    setSelected(
+                      selected.map((ids, k) =>
+                        k !== j ? ids : ids.includes(i) ? ids.filter((n) => n !== i) : [...ids, i],
+                      ),
+                    )
+                  }
+                >
+                  <Face p={g.players[i]} />
+                  {g.players[i].name}
+                  {selected[j].includes(i) && <Check className="push" />}
+                </button>
+              ))}
+            </div>
+          ))}
+          <footer>
+            <button
+              disabled={selected.some((ids) => !ids.length)}
+              className="primary"
+              onClick={() => {
+                t.act({ type: 'award', winners: selected })
+                hide()
+              }}
+            >
+              Award chips
+            </button>
+          </footer>
+        </>
+      )}
     </>
   )
 }
@@ -407,6 +424,7 @@ function App() {
     history: 'Hand history',
     menu: 'Table menu',
     rules: 'How to play',
+    cards: 'Choose winners',
     result: g.phase === 'done' ? 'Hand results' : 'Choose winners',
   }
   const menu = (Icon, title, p) => (
@@ -542,7 +560,9 @@ function App() {
             {panel === 'ranks' && <Ranks />}
             {panel === 'setup' && <Setup t={t} prefs={prefs} change={change} />}
             {panel === 'players' && <Players t={t} notify={notify} />}
-            {panel === 'result' && g.phase !== 'betting' && <Results t={t} hide={hide} />}
+            {(panel === 'cards' || panel === 'result') && g.phase !== 'betting' && (
+              <Results t={t} hide={hide} enterCards={panel === 'cards'} />
+            )}
             {panel === 'history' &&
               g.log
                 .slice()
@@ -555,37 +575,7 @@ function App() {
                     {entry.text}
                   </div>
                 ))}
-            {panel === 'rules' && (
-              <>
-                <h3>Deal real cards</h3>
-                <p>
-                  Enter names clockwise in New game. Choose D for the dealer. The small and big blinds post
-                  automatically. The card backs mark live hands.
-                </p>
-                <h3>Pass the device</h3>
-                <p>
-                  Tap chips to build a bet, or hold a chip to repeat. Tap Raise to edit the street total. Hold
-                  any main action until it fills to confirm. Release early or slide off to cancel.
-                </p>
-                <p>
-                  Push one chip up (left in phone landscape) or drag it to the pot. Release when the ring
-                  lights to bet the displayed total. Below the minimum, it stays in your draft. Pull back to
-                  cancel. While editing, use the curved arrow to remove one chip, or choose a fraction of the
-                  pot. A raise uses the pot after calling.
-                </p>
-                <p>
-                  Swipe the bar under the chips toward the pot or tap All in to commit your remaining stack
-                  immediately. Use Undo to reverse the last move. Follow the round at the top to deal the
-                  community cards. Three cards flip on the flop, then one on the turn and one on the river. A
-                  gold symbol simply marks a dealt card. You choose the winners.
-                </p>
-                <h3>Settle up</h3>
-                <p>
-                  Choose the winners of each pot from the real cards. Select multiple names for ties. Add
-                  chips under Players between hands.
-                </p>
-              </>
-            )}
+            {panel === 'rules' && <Guide />}
             {message}
           </Dialog>
         ) : (

@@ -1,5 +1,6 @@
 import { Hold, useRack } from './Gestures'
 import { pileFor, addLayer } from './pile'
+import { Card } from './Cards'
 import { Board } from './Board'
 import React, { useRef, useState } from 'react'
 import {
@@ -130,8 +131,12 @@ function Pot({ t, open }) {
           })}
         </span>
       )}
+      {done && !paying && (
+        <span className="medal" aria-hidden="true">
+          <Trophy strokeWidth={1.65} />
+        </span>
+      )}
       <span className="potLabel">
-        {done && !paying && <Trophy />}
         <span className="eyebrow">{done && !paying ? 'Awarded' : 'Pot'}</span>
         <strong key={paying ? 'paying' : 'pot'} style={{ '--digits': fmt(total).length }}>
           {fmt(total)}
@@ -177,8 +182,18 @@ function Seat({ g, i, n, open, transition }) {
     >
       {!p.fold && (
         <span className="backs" aria-hidden="true">
-          <i />
-          <i />
+          {front && g.showdown ? (
+            g.showdown.hands[i].hole.map((card) => (
+              <i key={card}>
+                <Card card={card} lit={g.showdown.hands[i].cards.includes(card)} />
+              </i>
+            ))
+          ) : (
+            <>
+              <i />
+              <i />
+            </>
+          )}
         </span>
       )}
       <span className="profile">
@@ -210,7 +225,7 @@ function Announcement({ tx }) {
     raise: before.price ? 'Raise' : 'Bet',
     call: 'Call',
     all: 'All in',
-    win: after.wins.length > 1 ? 'Split pot' : 'Winner',
+    win: after.wins.length > 1 ? (after.pots.length > 1 ? 'Winners' : 'Split pot') : 'Winner',
   }
   const detail =
     type === 'win'
@@ -224,6 +239,7 @@ function Announcement({ tx }) {
           : '')
   return (
     <div className="announcement cue" role="status">
+      {type === 'win' && <Trophy className="victoryCup" aria-hidden="true" />}
       <b>{titles[type].toUpperCase()}</b>
       <span>{detail}</span>
     </div>
@@ -288,17 +304,25 @@ function Finish({ t, open }) {
         <h2>
           {done
             ? g.wins.length > 1
-              ? 'Pot split'
+              ? g.pots.length > 1
+                ? 'Pots awarded'
+                : 'Pot split'
               : g.players[winner.i].name + ' wins ' + fmt(winner.amount)
             : 'Showdown'}
         </h2>
       </div>
       <small>
-        {done
-          ? 'Hand #' + g.hand + ' complete'
-          : g.street < 3
-            ? 'Finish the board and compare hands.'
-            : 'Compare your hands.'}
+        {done ? (
+          g.showdown ? (
+            g.showdown.hands[winner.i].name + ' · ' + (g.pots.length > 1 ? 'Main pot' : 'Best hand')
+          ) : (
+            'Hand #' + g.hand + ' complete'
+          )
+        ) : (
+          <button className="findWinner" onClick={() => open('cards')}>
+            Enter cards to find the winner <ChevronRight size={15} />
+          </button>
+        )}
       </small>
       <div className="actions">
         <button disabled={!canUndo} onClick={undo}>

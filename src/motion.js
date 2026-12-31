@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { art } from './art'
 import { format as fmt, sum } from './game'
-import { lightBurst } from './light'
+import { celebrate, lightBurst } from './light'
 import { sound } from './sound'
 
 function midpoint(el) {
@@ -249,6 +249,7 @@ function transfer(root, tx) {
       )
   }
   if (win) {
+    celebrate(center)
     // Rotate the winner into focus before the rake. Split the visible pile by share.
     const wins = tx.after.wins
     const total = sum(wins, 'amount')
@@ -433,7 +434,7 @@ export function useMotion(ref, event, game, transition) {
     // A new action can arrive before the previous rotation settles.
     for (const el of slots) for (const animation of el.getAnimations()) animation.cancel()
     if (event?.type === 'undo' || event?.type === 'deal')
-      for (const el of document.querySelectorAll('.wave,.embers,.knock,.landingLight')) el.remove()
+      for (const el of document.querySelectorAll('.wave,.embers,.knock,.landingLight,.prizeShower')) el.remove()
     const order = slots.map((n) => n.dataset.seat)
     const before = previous.current
     previous.current = order

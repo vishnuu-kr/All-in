@@ -1,0 +1,565 @@
+.playing,
+.lessonBack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, serif;
+  font-weight: bold;
+  line-height: 1;
+  border-radius: 10% / 7%;
+  aspect-ratio: 0.706;
+  color: #10192c;
+  background: linear-gradient(135deg, #fff 5%, #fffdf9 50%, #e3e1da);
+  box-shadow:
+    inset 0 0 0 1px #fff9,
+    0 3px 7px #0007;
+  width: var(--card-size, 48px);
+  flex: none;
+  isolation: isolate;
+}
+.playing[data-suit='h'],
+.playing[data-suit='d'] {
+  color: #cd263d;
+}
+.playing b {
+  font: 800 calc(var(--card-size) * 0.37)/1 var(--taste-sans);
+  letter-spacing: -0.055em;
+}
+.playing > span {
+  font-size: calc(var(--card-size) * 0.63);
+  line-height: 1.03;
+}
+.playing.lit {
+  box-shadow:
+    inset 0 0 0 2px #e8ad43,
+    0 0 0 1px #ffde92,
+    0 0 15px #ffb32961;
+}
+.lessonBack {
+  background: url(/back.svg) center/cover;
+}
+.boardCard > .playing,
+.front .backs i > .playing {
+  --card-size: 100cqw;
+  width: 100%;
+  height: 100%;
+  font-style: normal;
+}
+.boardCard:has(.playing),
+.front .backs i:has(.playing) {
+  container-type: inline-size;
+}
+.front .backs i:has(.playing) {
+  background: none;
+}
+.boardCard > .playing:not(.lit),
+.front .backs i > .playing:not(.lit) {
+  filter: brightness(0.65);
+}
+.cardLine,
+.cardSlots {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1.6vw, 9px);
+  justify-content: center;
+  --card-size: min(12.3vw, 54px);
+}
+.sheet:has(.guideTabs, .handGuide, .cardReport) {
+  background: linear-gradient(155deg, #1c202b 0%, #111319 53%, #101116);
+  overscroll-behavior: contain;
+}
+.guideTabs,
+.streetTabs,
+.suitTabs {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 15px;
+  background: #080a0f;
+  border: 1px solid #ffffff0d;
+  margin-bottom: 16px;
+}
+.guideTabs button,
+.streetTabs button,
+.suitTabs button {
+  flex: 1 0 auto;
+  color: #aeb6c7;
+  border-radius: 11px;
+  min-height: 40px;
+  font-weight: 700;
+  font-size: clamp(12px, 3.4vw, 15px);
+  padding: 0 4px;
+}
+.guideTabs button[aria-pressed='true'],
+.streetTabs button[aria-pressed='true'] {
+  color: #ffdc9c;
+  background: linear-gradient(#3e3326, #29221c);
+  box-shadow: inset 0 0 0 1px #f6be7352;
+}
+.lessonTable,
+.bestCards {
+  background:
+    radial-gradient(ellipse at 50% 110%, #74421370, transparent 74%), linear-gradient(#070a10, #111520);
+  border: 1px solid #ffffff1c;
+  border-radius: 21px;
+  padding: 20px 10px;
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+.lessonTable > .cardLine + .cardLine {
+  --card-size: min(15vw, 61px);
+  gap: 0;
+}
+.lessonTable > .cardLine + .cardLine .playing:first-child {
+  rotate: -10deg;
+  margin-right: -8px;
+}
+.lessonTable > .cardLine + .cardLine .playing:last-child {
+  rotate: 9deg;
+}
+.lessonTable > strong,
+.betLesson strong {
+  color: #ffdb98;
+}
+.guide p,
+.handGuide p {
+  color: #d3d8e1;
+  font-size: 15px;
+}
+.quiz {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  justify-content: center;
+}
+.quiz button {
+  flex-direction: column;
+  padding: 9px 12px;
+  border: 1px solid #fff2;
+  border-radius: 14px;
+  font-weight: 700;
+  background: #ffffff08;
+}
+.quiz button[aria-pressed='true'] {
+  border-color: #ffd58a;
+  color: #ffda8d;
+}
+.quiz .cardLine {
+  --card-size: min(10vw, 42px);
+}
+.handGuide section,
+.betLesson {
+  padding: 13px 0;
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid #ffffff17;
+}
+.handGuide .cardLine {
+  justify-content: flex-start;
+  --card-size: clamp(35px, 10vw, 45px);
+}
+.handGuide small,
+.betLesson span {
+  font-size: 14px;
+  color: #c7cedc;
+  line-height: 1.45;
+}
+.cardLabel {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #e7eaf1;
+  font-size: 14px;
+  font-weight: 670;
+  margin: 0 0 11px;
+}
+.cardLabel > span {
+  margin-left: auto;
+  color: #f3cc8a;
+  font-variant-numeric: tabular-nums;
+}
+.cardLabel strong {
+  color: #ffdb98;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50%;
+}
+.cardSlots {
+  --card-size: min(12.6vw, 8dvh, 53px);
+  gap: min(2.5vw, 13px);
+  margin-bottom: 14px;
+}
+.emptyCard {
+  background: #ffffff06;
+  color: #7e879c;
+  border: 1px dashed #ffffff42;
+  box-shadow: none;
+  font: 500 20px var(--taste-sans);
+}
+.handsList {
+  position: relative;
+  max-height: clamp(80px, 21dvh, 220px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-block: 1px solid #ffffff14;
+  padding-right: 6px;
+}
+.holeRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 5px;
+  --card-size: min(10vw, 6dvh, 38px);
+}
+.holeRow strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.holeRow:has([aria-pressed='true']) strong {
+  color: #ffda96;
+}
+.cardPicker button[aria-pressed='true'] .playing {
+  outline: 2px solid #ffcf7a;
+  outline-offset: 2px;
+  box-shadow: 0 0 14px #ffac4145;
+}
+.cardPicker button[aria-pressed='true'] .emptyCard {
+  border-color: transparent;
+  color: #ffdb90;
+  background: #d08b2421;
+}
+.deckPanel {
+  padding-top: 14px;
+}
+.suitTabs {
+  margin: 0 0 9px;
+  gap: 5px;
+}
+.suitTabs button {
+  font:
+    700 30px/1 Georgia,
+    serif;
+  color: white;
+}
+.suitTabs button[data-suit='h'],
+.suitTabs button[data-suit='d'] {
+  color: #ff7181;
+}
+.suitTabs button[aria-pressed='true'] {
+  background: #fff5de;
+  color: #151d2e;
+}
+.suitTabs button:is([data-suit='h'], [data-suit='d'])[aria-pressed='true'] {
+  color: #cd263d;
+}
+.deckRanks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.deckRanks button {
+  background: linear-gradient(#30343d, #21252e);
+  border: 1px solid #ffffff15;
+  border-radius: 10px;
+  min-height: clamp(39px, 5.9dvh, 51px);
+  font-size: 17px;
+  font-weight: 740;
+}
+.deckRanks button:disabled {
+  opacity: 0.26;
+}
+.deckRanks button:enabled:active {
+  color: #ffdd92;
+  scale: 0.93;
+}
+.cardPicker .primary:disabled {
+  background: #2b2f39;
+  color: #bcc3ce;
+  opacity: 1;
+  box-shadow: none;
+  border-color: #ffffff18;
+}
+.editCards {
+  color: #ffdc96;
+  font-size: 14px;
+  font-weight: 670;
+  margin-bottom: 12px;
+  min-height: 32px;
+}
+.bestCards {
+  gap: 12px;
+  background: radial-gradient(ellipse at 50% -20%, #63361299, transparent 82%), #0a0b10;
+  border-color: #e2ab534a;
+  text-align: center;
+}
+.bestCards > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bestCards .cardLabel {
+  color: #ffdd9c;
+  margin: 0;
+}
+.bestCards h3 {
+  font-size: 23px;
+}
+.bestCards .cardLine {
+  margin-top: 12px;
+}
+.bestCards span:not(.playing, .playing *) {
+  color: #f6d8a7;
+  font-size: 14px;
+}
+.cardReport > .cardLine {
+  justify-content: start;
+  margin: 8px 0 14px;
+  --card-size: min(10vw, 42px);
+}
+.compareHand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.compareHand .cardLine {
+  --card-size: 33px;
+  gap: 4px;
+}
+.compareHand > div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.compareHand small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.compareHand svg {
+  margin-left: auto;
+  color: #ffd481;
+}
+.sheet:has(.cardReport) footer {
+  background: #101116;
+  z-index: 2;
+}
+@media (max-height: 710px) {
+  .sheet:has(.cardPicker) .dialogTitle,
+  .sheet:has(.cardPicker) .guideTabs {
+    margin-bottom: 8px;
+  }
+  .cardPicker .cardLabel {
+    margin-bottom: 7px;
+  }
+  .deckPanel {
+    padding-top: 9px;
+  }
+  .handsList {
+    max-height: 18dvh;
+  }
+  .cardSlots {
+    --card-size: min(10.8vw, 6.5dvh);
+    margin-bottom: 8px;
+  }
+  .cardPicker .primary {
+    min-height: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cardSlots .playing:not(.emptyCard),
+  .holeRow .playing:not(.emptyCard),
+  .lessonTable > .cardLine .playing {
+    animation: slotIn 0.23s ease-out;
+  }
+  .bestCards .playing,
+  .app:not([data-instant='true']) .boardCard > .playing {
+    animation: slotIn 0.38s var(--taste-ease) backwards;
+  }
+  .bestCards .playing:nth-child(2) {
+    animation-delay: 0.045s;
+  }
+  .bestCards .playing:nth-child(3) {
+    animation-delay: 0.09s;
+  }
+  .bestCards .playing:nth-child(4) {
+    animation-delay: 0.135s;
+  }
+  .bestCards .playing:nth-child(5) {
+    animation-delay: 0.18s;
+  }
+  @keyframes slotIn {
+    from {
+      transform: perspective(250px) rotateY(83deg) translateY(-9px);
+      opacity: 0.4;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+@media (max-height: 610px) {
+  .sheet:has(.cardPicker) {
+    padding: 10px 13px 14px;
+  }
+  .cardPicker .handsList {
+    max-height: 12dvh;
+  }
+  .cardPicker .suitTabs button,
+  .sheet:has(.cardPicker) .guideTabs button {
+    min-height: 35px;
+  }
+  .cardPicker .deckRanks button {
+    min-height: 36px;
+  }
+  .cardPicker .suitTabs {
+    margin-bottom: 6px;
+  }
+  .cardPicker .primary {
+    margin-top: 3px;
+  }
+}
+.findWinner {
+  min-height: 36px;
+  font-size: 14px;
+  color: #ffdb9e;
+  font-weight: 680;
+  gap: 2px;
+}
+.app .end:has(.findWinner) .actions {
+  margin-top: 6px;
+}
+.prizeShower {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 12;
+}
+.victoryCup {
+  color: #ffdc85;
+  fill: #9a5e204a;
+  filter: drop-shadow(0 1px 6px #ffb34199);
+  width: clamp(18px, 5cqh, 38px);
+  height: auto;
+}
+.medal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: min(9cqh, 62px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 38% 12%, #805127, #2c1709 69%, #684118);
+  box-shadow:
+    inset 0 1px 2px #fff0aa,
+    0 0 0 2px #5d3e22,
+    0 0 0 3px #ffc05d,
+    0 0 22px #ffb13e77;
+  color: #ffe1a0;
+}
+.medal svg {
+  width: 58%;
+  height: 58%;
+  filter: drop-shadow(0 2px 1px #2c1302);
+}
+.medal:before,
+.medal:after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 50%;
+}
+.medal:before {
+  inset: -25%;
+  background: repeating-conic-gradient(#ffd989 0 1.5deg, transparent 1.5deg 6deg);
+  mask-image: radial-gradient(transparent 56%, #000 57%, transparent 70%);
+}
+.medal:after {
+  inset: -95%;
+  background:
+    radial-gradient(ellipse, transparent 26%, #ffb2352e 31%, transparent 68%),
+    repeating-conic-gradient(#ffa6414d, transparent 6deg, transparent 13deg);
+  mask-image: radial-gradient(transparent 25%, #000 26%, transparent 69%);
+}
+#pot:has(.medal) {
+  display: flex;
+  gap: 20px;
+}
+#pot:has(.medal) .potLabel {
+  gap: 10px;
+}
+#pot:has(.medal) strong {
+  background: linear-gradient(#fff6dc 30%, #ffcf7a 95%);
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .app[data-focus='true']:not(:has(.winner:not(.front))) #pot:has(.medal) {
+    flex-direction: column;
+    gap: clamp(15px, 3.4cqh, 26px);
+    top: 47%;
+  }
+  .app[data-focus='true']:not(:has(.winner:not(.front))) .medal {
+    width: min(14.5cqh, 20vw, 95px);
+  }
+  .app:has(.winner:not(.front)) .victoryCup,
+  .app[data-focus='false'] .victoryCup {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  .victoryCup {
+    display: none;
+  }
+  .app .end .findWinner {
+    font-size: 12px;
+    min-height: 24px;
+  }
+  .app .end:has(.findWinner) {
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .victoryCup {
+    animation: liftCup 0.69s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+  }
+  .app:not([data-instant='true']) .medal {
+    animation: liftCup 0.6s cubic-bezier(0.19, 0.79, 0.21, 1) both;
+  }
+  .app:not([data-instant='true']) .medal:after {
+    animation: spinFoil 16s linear infinite;
+  }
+  .app:not([data-instant='true']) #pot:has(.medal) .potLabel {
+    animation: showReceipt 0.3s 0.14s both;
+  }
+  @keyframes liftCup {
+    0% {
+      opacity: 0;
+      transform: perspective(360px) rotateY(-155deg) scale(0.35);
+    }
+    60% {
+      opacity: 1;
+      transform: perspective(360px) rotateY(12deg) scale(1.14);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes spinFoil {
+    to {
+      rotate: 360deg;
+    }
+  }
+}

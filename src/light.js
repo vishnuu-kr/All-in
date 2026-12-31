@@ -86,3 +86,64 @@ export function lightBurst(point, big, delay, payout = false) {
   document.body.append(canvas)
   setTimeout(() => requestAnimationFrame(frame), delay)
 }
+
+// A single canvas keeps the payout celebration independent of the number of winners.
+export function celebrate(center) {
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const width = innerWidth,
+    height = innerHeight
+  const scale = Math.min(1.5, devicePixelRatio || 1)
+  canvas.width = Math.round(width * scale)
+  canvas.height = Math.round(height * scale)
+  canvas.className = 'prizeShower'
+  canvas.setAttribute('aria-hidden', 'true')
+  document.body.append(canvas)
+  ctx.scale(scale, scale)
+  const palette = ['#fff5c7', '#ffc56d', '#c37727', '#fffef1', '#ffb52c']
+  const pieces = Array.from({ length: 84 }, (_, i) => {
+    const side = i % 2 ? -1 : 1
+    const x = Math.min(width * 0.48, 370) * (0.17 + Math.random() * 0.94)
+    return {
+      side,
+      x,
+      y: Math.min(height * 0.56, 415) * (0.45 + Math.random() * 0.55),
+      delay: Math.random() * 0.38,
+      spin: side * (4 + Math.random() * 11),
+      size: 3 + Math.random() * 5,
+      color: palette[i % palette.length],
+      suit: i % 6 === 0 ? '♠♥♣♦'[Math.floor(i / 6) % 4] : null,
+    }
+  })
+  let start
+  function frame(now) {
+    start ??= now
+    const time = (now - start) / 1000
+    if (!canvas.isConnected || document.hidden || time > 2.2) {
+      canvas.remove()
+      return
+    }
+    ctx.clearRect(0, 0, width, height)
+    for (const piece of pieces) {
+      const t = (time - piece.delay) / 1.8
+      if (t < 0 || t >= 1) continue
+      const angle = piece.spin * t
+      const x = center.x + piece.side * piece.x * (1 - Math.exp(-4 * t)) + Math.sin(angle) * 14
+      const y = center.y - piece.y * 4 * t * (1 - t) + height * 0.78 * t * t
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(angle)
+      ctx.scale(0.15 + 0.85 * Math.abs(Math.cos(angle * 1.5)), 1)
+      ctx.fillStyle = piece.color
+      ctx.globalAlpha = Math.min(1, t * 12, (1 - t) * 3) * 0.9
+      if (piece.suit) {
+        ctx.font = 'bold ' + piece.size * 2.4 + 'px Georgia,serif'
+        ctx.fillText(piece.suit, 0, 0)
+      } else ctx.fillRect(-piece.size * 0.6, -piece.size * 0.26, piece.size * 1.2, piece.size * 0.52)
+      ctx.restore()
+    }
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}

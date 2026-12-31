@@ -160,6 +160,7 @@ try {
   const [x, y] = await point(bar)
   await drag(p, bar, [x, y - 42])
   assert.equal(await count(p), blinds)
+  await p.waitForFunction(() => !document.querySelector('.carried'))
   await drag(p, bar, [x, y - 155], 'swipe')
   assert.equal(await p.locator('dialog').count(), 0)
   assert.equal(await p.locator('.flight').count(), 32)

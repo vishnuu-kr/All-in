@@ -122,6 +122,10 @@ export function useTable(notify, hide, instant = false) {
       notify(e.message)
     }
   }
+  function draftCards(cards) {
+    if (locked.current || game.phase !== 'showdown') return
+    save({ ...game, draftCards: cards }, prev, event)
+  }
   function undo() {
     if (!prev || locked.current) return
     lastAction.current = null
@@ -136,6 +140,7 @@ export function useTable(notify, hide, instant = false) {
     settle,
     session: session.current,
     start,
+    draftCards,
     act,
     undo,
     canUndo: !!prev,
