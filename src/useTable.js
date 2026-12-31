@@ -1,6 +1,6 @@
 import { pileFor, addLayer, contribution, rackLayers } from './pile'
 import { useRef, useState } from 'react'
-import { createGame, move, options, sum } from './game'
+import { createGame, move, options, sum, validateSettings } from './game'
 import { sound } from './sound'
 
 export const initial = {
@@ -14,16 +14,43 @@ export const initial = {
     avatar: [0, 3, 2, 1, 4, 5][i],
   })),
 }
+function restorable(g) {
+  try {
+    if (!g || !Array.isArray(g.players) || g.players.length < 2) return false
+    validateSettings(g)
+    const seat = (i) => Number.isInteger(i) && !!g.players[i]
+    const amount = (n) => Number.isSafeInteger(n) && n >= 0
+    if (![g.dealer, g.sb, g.bb].every(seat) || !amount(g.hand) || !amount(g.street) || g.street > 3)
+      return false
+    if (!g.players.every((p) => typeof p.name === 'string' && [p.stack, p.paid, p.bet].every(amount)))
+      return false
+    if (!Array.isArray(g.log) || !Array.isArray(g.wins) || !Array.isArray(g.pots)) return false
+    if (g.phase === 'betting') return seat(g.turn) && amount(g.price) && amount(g.increment)
+    if (
+      !g.pots.length ||
+      !g.pots.every((p) => amount(p.amount) && p.eligible.length && p.eligible.every(seat))
+    )
+      return false
+    return (
+      g.phase === 'showdown' ||
+      (g.phase === 'done' && g.wins.length > 0 && g.wins.every((w) => seat(w.i) && amount(w.amount)))
+    )
+  } catch {
+    return false
+  }
+}
 function load() {
   try {
-    const saved = JSON.parse(localStorage.getItem('localTable'))
-    if (saved?.game?.players?.length >= 2) return { ...saved, saved: true }
+    const raw = localStorage.getItem('localTable')
+    if (raw == null) return { game: createGame(initial) }
+    const { game, prev } = JSON.parse(raw)
+    if (restorable(game)) return { game, prev: restorable(prev) ? prev : null, saved: true }
   } catch {}
-  return { game: createGame(initial) }
+  return { game: createGame(initial), storageWarning: 'Couldn’t load the saved table' }
 }
 
 export function useTable(notify, hide, instant = false) {
-  const [{ game, prev, event, saved = false }, setTable] = useState(load)
+  const [{ game, prev, event, saved = false, storageWarning }, setTable] = useState(load)
   const lastAction = useRef(null)
   const locked = useRef(false)
   const [transition, setTransition] = useState(null)
@@ -33,12 +60,14 @@ export function useTable(notify, hide, instant = false) {
   }
   const session = useRef(0)
   function save(next, previous, effect) {
-    setTable({ game: next, prev: previous, event: effect, saved: true })
+    let warning
     try {
       localStorage.setItem('localTable', JSON.stringify({ game: next, prev: previous }))
     } catch {
+      warning = 'Not saved · Keep this tab open'
       notify('Storage unavailable. Keep this tab open to keep playing.')
     }
+    setTable({ game: next, prev: previous, event: effect, saved: true, storageWarning: warning })
   }
   function start(config) {
     if (locked.current) return
@@ -138,6 +167,7 @@ export function useTable(notify, hide, instant = false) {
     game: showing,
     instant,
     saved,
+    storageWarning,
     settle,
     session: session.current,
     start,

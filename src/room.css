@@ -1727,3 +1727,120 @@
     height: 28px;
   }
 }
+
+/* Keep the close control and the next decision reachable in long lists. */
+#root .sheet:has(.potSummary) {
+  scroll-padding-bottom: 110px;
+}
+@media (min-height: 550px) {
+  #root .sheet:not(:has(.cardPicker)) {
+    scroll-padding-top: 76px;
+  }
+  #root .sheet:not(:has(.cardPicker)) .dialogTitle {
+    position: sticky;
+    top: -22px;
+    padding-top: 22px;
+    margin-top: -22px;
+    z-index: 3;
+    background: linear-gradient(100deg, #252732, #17181f);
+  }
+}
+@media (max-width: 740px) and (min-height: 550px) {
+  #root .sheet:not(:has(.cardPicker)) .dialogTitle {
+    top: -15px;
+    padding-top: 15px;
+    margin-top: -15px;
+  }
+}
+#root .sheet input[aria-invalid='true'] {
+  border-color: #fc908a;
+  box-shadow: 0 0 0 1px #fc908a55;
+}
+#root .setupError button {
+  padding: 5px 0;
+  font-size: 13px;
+  color: #ffb5b1;
+  background: none;
+}
+#root .sheet footer > small {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+}
+.potSummary {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.potSummary h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.potSummary .pick {
+  margin: 6px 0;
+  gap: 8px;
+  text-align: left;
+}
+.potSummary .pick b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold);
+  flex: none;
+}
+#root .betTools:has(> :nth-child(3):last-child) > button:first-child {
+  flex: 0 0 44px;
+}
+#root .betTools:has(> :nth-child(3):last-child) .swipe {
+  flex: 0.85;
+}
+#root .sheet .refund {
+  color: var(--gold);
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.playerRow > div {
+  min-width: 0;
+}
+.playerRow > .push {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.playerRow[data-acting='true'] small {
+  color: var(--gold);
+}
+.playerRow .paidDetail {
+  display: block;
+  color: #c4c5d0;
+}
+.rebuyFields {
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.rebuyFields small {
+  flex: 0 0 100%;
+}
+.rebuyFields input {
+  min-width: 0;
+  margin: 0;
+}
+.showdownInfo {
+  display: none;
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  #root .app[data-focus='true'] .seat.front:has(.showdownInfo) > :not(.showdownInfo) {
+    display: none;
+  }
+  #root .app[data-focus='true'] .seat.front .showdownInfo {
+    display: grid;
+    width: 100%;
+    gap: 5px;
+    justify-items: center;
+    color: var(--gold);
+    font-size: 14px;
+  }
+  .showdownInfo b {
+    color: var(--ivory);
+    font-size: clamp(20px, 5vw, 26px);
+    letter-spacing: -0.04em;
+  }
+}

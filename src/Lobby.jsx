@@ -280,20 +280,18 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
   )
 }
 
-function exportLog(game) {
-  const txt = game.log.map((l) => '#' + l.hand + ' · ' + streets[l.street] + ' · ' + l.text).join('\n')
+function exportLog(rows, hand) {
+  const txt = rows.map((l) => '#' + l.hand + ' · ' + streets[l.street] + ' · ' + l.text).join('\n')
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }))
-  a.download = 'all-in-hand-history.txt'
+  a.download = hand ? 'all-in-hand-' + hand + '.txt' : 'all-in-hand-history.txt'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 function Activity({ game }) {
   const [filter, setFilter] = useState('')
-  const rows = game.log
-    .slice()
-    .reverse()
-    .filter((row) => !filter || row.hand === Number(filter))
+  const rows = game.log.filter((row) => !filter || row.hand === Number(filter))
+  if (!filter) rows.reverse()
   return (
     <>
       <div className="activityTop">
@@ -305,9 +303,9 @@ function Activity({ game }) {
             </option>
           ))}
         </select>
-        <button className="secondary" onClick={() => exportLog(game)}>
+        <button className="secondary" onClick={() => exportLog(filter ? rows : game.log, filter)}>
           <Download size={16} />
-          Export log
+          {filter ? 'Export hand' : 'Export log'}
         </button>
       </div>
       <div className="surfaceBox timeline">
@@ -329,11 +327,15 @@ function Activity({ game }) {
 }
 function Standings({ game }) {
   const seats = game.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.stack - a.stack)
+  seats.forEach((p, i) => {
+    p.rank = seats[i - 1]?.stack === p.stack ? seats[i - 1].rank : i + 1
+    p.net = p.stack + p.paid - p.buyIn
+  })
   return (
     <>
       <div className="totals">
         {[
-          ['Hands', game.hand],
+          ['Hand', game.hand],
           ['Players', seats.length],
           ['In pot', sum(seats, 'paid')],
         ].map(([label, n]) => (
@@ -345,9 +347,9 @@ function Standings({ game }) {
       </div>
       <div className="roomLabel">Chip standings</div>
       <div className="surfaceBox scoreboard">
-        {seats.map((p, i) => (
+        {seats.map((p) => (
           <div className="rankRow" key={p.i}>
-            <small>{i + 1}</small>
+            <small>{p.rank}</small>
             <Face p={p} />
             <span>
               {p.name}
@@ -361,9 +363,8 @@ function Standings({ game }) {
             <b>
               {fmt(p.stack)}
               {p.buyIn != null && (
-                <small data-loss={p.stack < p.buyIn}>
-                  {p.stack > p.buyIn ? '+' : ''}
-                  {fmt(p.stack - p.buyIn)}
+                <small data-loss={p.net < 0}>
+                  {p.net === 0 ? 'Even' : (p.net > 0 ? '+' : '') + fmt(p.net)}
                 </small>
               )}
             </b>
@@ -371,8 +372,8 @@ function Standings({ game }) {
         ))}
       </div>
       <p>
-        Stacks exclude chips in the pot. The change below each stack includes all rebuys. A split pot counts
-        as a win for each winner.
+        Stacks exclude chips in the pot. Gain or loss counts completed hands only and excludes rebuys. Tied
+        winners each get a win.
       </p>
     </>
   )
@@ -415,7 +416,9 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
             <i />
           </div>
           <section>
-            <div className="kicker">{saved ? 'Saved on this device' : 'No-limit Texas Hold’em'}</div>
+            <div className="kicker">
+              {t.storageWarning || (saved ? 'Saved on this device' : 'No-limit Texas Hold’em')}
+            </div>
             {saved ? (
               <h1>
                 Back to

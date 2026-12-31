@@ -2,6 +2,13 @@
 const levels = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
 export const depths = [50, 100, 200]
 
+// Preserve invalid input for correction. Stripping punctuation can turn 1.5 into 15.
+export function chipText(text) {
+  const value = text.trim()
+  return /^\d{1,3}(,\d{3})+$/.test(value) ? value.replaceAll(',', '') : value
+}
+export const wholeChips = (value) => /^\d+$/.test(String(value)) && Number.isSafeInteger(+value)
+
 export function suggestChips(small, big) {
   if (!Number.isInteger(small) || !Number.isInteger(big) || small < 1 || big <= small) return null
   // Smallest chip must make both blinds exactly, even for custom stakes.

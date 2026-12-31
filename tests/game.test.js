@@ -88,11 +88,19 @@ test('uncalled excess returns, distinct eligibility and manual split', () => {
   ])
   assert.equal(g.players[3].stack, 100)
   assert.throws(() => move(g, { type: 'award', winners: [[0], [0], [3]] }))
-  const won = move(g, { type: 'award', winners: [[0], [1, 2], [3]] })
+  assert.deepEqual(g.refund, { i: 3, amount: 100 })
+  assert.throws(() => move(g, { type: 'award', winners: [[0], [1, 2], [3]] }), /side pot/)
+  assert.throws(() => move(g, { type: 'award', winners: [[2, 3], [2], [2]] }), /side pot/)
+  const won = move(g, { type: 'award', winners: [[0], [1, 2], [2]] })
   assert.deepEqual(
     won.players.map((p) => p.stack),
-    [120, 53, 52, 170],
+    [120, 53, 122, 100],
   )
+  assert.deepEqual(won.pots[1].shares, [
+    { i: 1, amount: 53 },
+    { i: 2, amount: 52 },
+  ])
+  assert.equal(act(won, 'next').refund, undefined)
 })
 test('folded money counts and odd chip passes left of button', () => {
   let g = act(game(100, 100, 100), match, fold, match)
@@ -126,9 +134,14 @@ test('random legal betting sequences preserve every chip', () => {
     const total = sum(g.players, 'paid') + sum(g.players, 'stack')
     for (let n = 0; g.phase !== 'done'; n++) {
       assert.ok(n < 400)
-      if (g.phase === 'showdown')
-        g = move(g, { type: 'award', winners: g.pots.map((p) => [p.eligible[rand(p.eligible.length)]]) })
-      else {
+      if (g.phase === 'showdown') {
+        const strength = g.players.map(() => rand(8))
+        const winners = g.pots.map(({ eligible }) => {
+          const best = Math.max(...eligible.map((i) => strength[i]))
+          return eligible.filter((i) => strength[i] === best)
+        })
+        g = move(g, { type: 'award', winners })
+      } else {
         const { canRaise, min, max } = options(g)
         const r = rand(10)
         g = act(g, r < 2 ? fold : canRaise && r < 5 ? (r === 2 ? max : min) : match)

@@ -86,6 +86,7 @@ function deal(g) {
   delete g.board
   delete g.showdown
   delete g.draftCards
+  delete g.refund
   delete g.pile
   g.pots = []
   g.wins = []
@@ -140,6 +141,7 @@ function finish(g, sole) {
   if (refund > 0) {
     high.stack += refund
     high.paid -= refund
+    g.refund = { i: ps.indexOf(high), amount: refund }
     log(g, high.name + ' gets ' + format(refund) + ' back uncalled')
   }
   ps.forEach((p) => {
@@ -155,23 +157,43 @@ function finish(g, sole) {
   log(g, 'Showdown')
   return g
 }
+// The same five-card ranking applies to every pot. An earlier winner who
+// still qualifies must win again, including any ties that remain eligible.
+export function forcedWinners(pot, previous = []) {
+  if (pot.eligible.length === 1) return pot.eligible
+  return previous.filter((i) => pot.eligible.includes(i))
+}
+
+export function potShares(g, pot, ids) {
+  const count = g.players.length
+  const rank = (i) => (i + count - g.dealer - 1) % count
+  const tied = [...ids].sort((a, b) => rank(a) - rank(b))
+  return tied.map((i, k) => ({
+    i,
+    amount: Math.floor(pot.amount / tied.length) + Number(k < pot.amount % tied.length),
+  }))
+}
+
 function award(g, choices) {
   delete g.draftCards
   requireThat(Array.isArray(choices) && choices.length === g.pots.length)
   const ps = g.players
-  const rank = (i) => (i + ps.length - g.dealer - 1) % ps.length
-  g.pots.forEach(({ eligible, amount }, j) => {
+  g.pots.forEach((pot, j) => {
     const ids = choices[j]
     requireThat(
       Array.isArray(ids) &&
         ids.length &&
-        ids.every((i) => eligible.includes(i)) &&
+        ids.every((i) => pot.eligible.includes(i)) &&
         ids.length === new Set(ids).size,
       'Select a winner for each pot.',
     )
-    const tied = [...ids].sort((a, b) => rank(a) - rank(b))
-    tied.forEach((i, k) => {
-      const share = Math.floor(amount / tied.length) + Number(k < amount % tied.length)
+    const forced = forcedWinners(pot, choices[j - 1])
+    requireThat(
+      !forced.length || (ids.length === forced.length && forced.every((i) => ids.includes(i))),
+      'Check the side pot winners against the previous pot.',
+    )
+    pot.shares = potShares(g, pot, ids)
+    pot.shares.forEach(({ i, amount: share }) => {
       ps[i].stack += share
       const win = g.wins.find((w) => w.i === i)
       if (win) win.amount += share

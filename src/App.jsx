@@ -19,8 +19,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { format as fmt, streets, validAmount } from './game'
-import { stakesFor, suggestChips } from './stakes'
+import { format as fmt, streets, validAmount, forcedWinners, potShares, options } from './game'
+import { stakesFor, suggestChips, chipText, wholeChips } from './stakes'
 import { GameTable, Chip, Face, position, ShowAvatars } from './Table'
 import { PlaySettings } from './Gestures'
 import { initial, useTable } from './useTable'
@@ -33,15 +33,17 @@ import { CardPicker, CardReport, Guide, Ranks } from './Cards'
 import { Lobby, usePrefs, usePage, useAwake } from './Lobby'
 import './room.css'
 
+const validField = (v) => wholeChips(v) && validAmount(+v)
 function NumberField({ value, onChange, ...attrs }) {
   return (
     <input
-      {...attrs}
       type="text"
       inputMode="numeric"
       value={value}
+      aria-invalid={!validField(value)}
+      {...attrs}
       onFocus={(e) => e.target.select()}
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 9))}
+      onChange={(e) => onChange(chipText(e.target.value))}
     />
   )
 }
@@ -49,17 +51,18 @@ function Setup({ t, prefs, change }) {
   const [stack, setStack] = useState(t.game.startingStack || 10000)
   const [blinds, setBlinds] = useState(null)
   const [customChips, setCustomChips] = useState(null)
-  const suggested = stakesFor(+stack, prefs.depth)
+  const suggested = stakesFor(validField(stack) ? +stack : 0, prefs.depth)
   const { small, big } = blinds || suggested
-  const automaticChips = blinds ? suggestChips(+small, +big) : suggested.chips
+  const automaticChips =
+    !validField(small) || !validField(big) ? null : blinds ? suggestChips(+small, +big) : suggested.chips
   const chips = customChips || automaticChips || suggested.chips
-  const unique = new Set(chips.map(Number)).size === 5
-  const problem = !validAmount(+stack)
-    ? 'Enter a starting stack.'
+  const invalidChip = (i) => !validField(chips[i]) || chips.some((n, j) => j !== i && +n === +chips[i])
+  const stakeProblem = !validField(stack)
+    ? 'Enter a starting stack of 1 to 999,999,999 whole chips.'
     : !automaticChips
       ? 'Use positive blinds with the big blind higher than the small blind.'
-      : !unique || chips.some((v) => !validAmount(+v))
-        ? 'Choose five different chip values greater than zero.'
+      : chips.some((_, i) => invalidChip(i))
+        ? 'Choose five different positive whole chip values.'
         : ''
   const [players, setPlayers] = useState(() =>
     t.game.players.map((p) => ({
@@ -69,6 +72,28 @@ function Setup({ t, prefs, change }) {
     })),
   )
   const [dealer, setDealer] = useState(t.game?.dealer || 0)
+  const names = new Set()
+  const duplicate = new Set()
+  players.forEach((p) => {
+    const key = p.name.trim().toLowerCase()
+    if (names.has(key)) duplicate.add(key)
+    names.add(key)
+  })
+  const invalidName = (p) => !p.name.trim() || duplicate.has(p.name.trim().toLowerCase())
+  const badSeat = players.findIndex((p) => invalidName(p) || !validField(p.stack))
+  const problem =
+    stakeProblem ||
+    (badSeat < 0
+      ? ''
+      : 'Seat ' +
+        (badSeat + 1) +
+        (invalidName(players[badSeat]) ? ' needs a unique name.' : ' needs a positive whole stack.'))
+  const adding = useRef(false)
+  const lastRow = useRef()
+  useEffect(() => {
+    if (adding.current) lastRow.current?.scrollIntoView({ block: 'nearest' })
+    adding.current = false
+  }, [players.length])
   function patch(i, field, value) {
     setPlayers(
       players.map((p, j) =>
@@ -90,6 +115,7 @@ function Setup({ t, prefs, change }) {
     setDealer(dealer === i ? 0 : dealer > i ? dealer - 1 : dealer)
   }
   function add() {
+    adding.current = true
     const used = new Set(players.map((p) => p.name.trim().toLowerCase()))
     let n = players.length + 1
     while (used.has('player ' + n)) n++
@@ -139,7 +165,9 @@ function Setup({ t, prefs, change }) {
       <div className="stackField">
         <Coins size={22} />
         <NumberField id="startingStack" value={stack} onChange={updateStack} />
-        <span>{automaticChips && +stack ? fmt(Math.round((+stack / +big) * 10) / 10) + ' BB' : '—'}</span>
+        <span>
+          {automaticChips && validField(stack) ? fmt(Math.round((+stack / +big) * 10) / 10) + ' BB' : '—'}
+        </span>
       </div>
       <div className="blindPresets" role="group" aria-label="Stack presets">
         {[500, 1000, 5000, 10000].map((n) => (
@@ -173,7 +201,11 @@ function Setup({ t, prefs, change }) {
         </label>
         <label>
           Big blind
-          <NumberField value={big} onChange={(big) => setBlinds({ small, big })} />
+          <NumberField
+            value={big}
+            aria-invalid={!validField(big) || +big <= +small}
+            onChange={(big) => setBlinds({ small, big })}
+          />
         </label>
       </div>
       <details
@@ -185,7 +217,7 @@ function Setup({ t, prefs, change }) {
         <summary aria-label="Chip values">
           <span className="previewRack">
             {chips.map((n, i) => (
-              <Chip key={i} value={+n} i={i} count={3} />
+              <Chip key={i} value={validField(n) ? +n : '–'} i={i} count={3} />
             ))}
           </span>
           <span className="editChips">
@@ -197,6 +229,7 @@ function Setup({ t, prefs, change }) {
             <label key={i}>
               <NumberField
                 aria-label={'Chip ' + (i + 1)}
+                aria-invalid={invalidChip(i)}
                 value={v}
                 onChange={(n) => setCustomChips(chips.map((c, j) => (j === i ? n : c)))}
               />
@@ -239,8 +272,8 @@ function Setup({ t, prefs, change }) {
           </button>
         </div>
       </div>
-      <p>Seat clockwise. Tap D to choose the dealer.</p>
-      {players.some((p) => p.custom) && (
+      <p>Seat clockwise. Tap D to choose the dealer. Each stack can be edited separately.</p>
+      {validField(stack) && players.some((p) => p.custom) && (
         <button
           type="button"
           className="syncStacks"
@@ -250,7 +283,7 @@ function Setup({ t, prefs, change }) {
         </button>
       )}
       {players.map((p, i) => (
-        <div className="setupRow" key={i}>
+        <div className="setupRow" key={i} ref={i === players.length - 1 ? lastRow : null}>
           {prefs.avatars && (
             <button
               type="button"
@@ -262,6 +295,7 @@ function Setup({ t, prefs, change }) {
           )}
           <input
             aria-label={'Player ' + (i + 1)}
+            aria-invalid={invalidName(p)}
             maxLength="22"
             placeholder={'Player ' + (i + 1)}
             value={p.name}
@@ -295,11 +329,23 @@ function Setup({ t, prefs, change }) {
       <button type="button" className="plain add" onClick={add}>
         <Plus size={16} /> Add player
       </button>
-      {t.saved && <small>Starting a game replaces the current table and its history.</small>}
       <footer>
+        {t.saved && !problem && <small>Starting replaces the current game and history.</small>}
         {problem && (
           <div role="alert" className="setupError">
-            {problem}
+            <button
+              type="button"
+              onClick={(e) => {
+                const field = e.currentTarget.form.querySelector('input[aria-invalid="true"]')
+                if (!field) return
+                const editor = field.closest('details')
+                if (editor) editor.open = true
+                field.focus()
+                field.scrollIntoView({ block: 'center' })
+              }}
+            >
+              {problem} <u>Fix</u>
+            </button>
           </div>
         )}
         <button className="primary" disabled={!!problem}>
@@ -310,33 +356,42 @@ function Setup({ t, prefs, change }) {
   )
 }
 
-function Players({ t, notify }) {
+function Players({ t }) {
   const g = t.game
+  const { call } = options(g)
+  const acting = useRef()
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => acting.current?.scrollIntoView({ block: 'nearest' }))
+    return () => cancelAnimationFrame(frame)
+  }, [g.turn])
+  function status(p, i) {
+    if (g.phase === 'done') return p.stack ? 'Ready' : 'Out'
+    if (p.out) return 'Out'
+    if (p.fold) return 'Folded'
+    if (!p.stack) return 'All in'
+    if (i === g.turn) return call ? fmt(call) + ' to call' : 'Can check'
+    if (g.phase === 'showdown') return 'Showdown'
+    return p.action === 'Check' ? 'Checked' : 'In hand'
+  }
   const [id, setId] = useState(-1),
     [amount, setAmount] = useState(10000)
   return (
     <>
       {g.players.map((p, i) => (
         <React.Fragment key={i}>
-          <div className="row">
+          <div className="row playerRow" data-acting={i === g.turn} ref={i === g.turn ? acting : null}>
             <Face p={p} />
             <div>
               <b>{p.name}</b> <small>{position(g, i)}</small>
               <br />
               <small>
-                {i === g.turn
-                  ? 'To act'
-                  : g.phase === 'done'
-                    ? p.stack
-                      ? 'Ready'
-                      : 'Out'
-                    : p.out
-                      ? 'Out'
-                      : p.fold
-                        ? 'Folded'
-                        : p.paid
-                          ? fmt(p.paid) + ' in pot'
-                          : 'Seated'}
+                {status(p, i)}
+                {p.paid > 0 && (
+                  <span className="paidDetail">
+                    {p.bet > 0 && p.paid !== p.bet && fmt(p.bet) + ' this round · '}
+                    {fmt(p.paid)} in pot
+                  </span>
+                )}
               </small>
             </div>
             <b className="push">{fmt(p.stack)}</b>
@@ -354,34 +409,57 @@ function Players({ t, notify }) {
             )}
           </div>
           {id === i && (
-            <div className="fields">
+            <div className="fields rebuyFields">
               <NumberField aria-label="Rebuy amount" value={amount} onChange={setAmount} />
               <button
                 className="secondary"
+                disabled={!validField(amount)}
                 onClick={() => {
-                  if (!validAmount(+amount)) return notify('Enter a positive amount.')
                   t.act({ type: 'rebuy', i, amount: +amount })
                   setId(-1)
                 }}
               >
                 Add chips
               </button>
+              <small>
+                {validField(amount)
+                  ? 'New stack ' + fmt(p.stack + Number(amount))
+                  : 'Enter 1 to 999,999,999 whole chips.'}
+              </small>
             </div>
           )}
         </React.Fragment>
       ))}
-      <p>Add chips between hands using the + beside a player’s name.</p>
+      <p>
+        {g.phase === 'done'
+          ? 'Tap + to add chips before the next hand.'
+          : 'Stacks exclude chips already in the pot. You can rebuy after this hand.'}
+      </p>
     </>
   )
 }
 function Results({ t, hide, enterCards }) {
   const [automatic, setAutomatic] = useState(enterCards || !!t.game.draftCards)
   const g = t.game
-  const [selected, setSelected] = useState(g.pots.map((p) => (p.eligible.length === 1 ? p.eligible : [])))
+  const [picks, setPicks] = useState([])
+  const selected = []
+  const automaticPots = g.pots.map((pot, j) => {
+    const forced = forcedWinners(pot, selected[j - 1])
+    selected.push(forced.length ? forced : picks[j] || [])
+    return !!forced.length
+  })
+  const missing = selected.findIndex((ids) => !ids.length)
+  const potName = (j) => (j ? 'Side pot ' + j : 'Main pot')
+  const refund = g.refund && (
+    <p className="refund">
+      {fmt(g.refund.amount)} uncalled chips returned to {g.players[g.refund.i].name}.
+    </p>
+  )
   if (g.phase === 'done')
     return (
       <>
         <div className="roomLabel">Hand #{g.hand} · Chips awarded</div>
+        {refund}
         {g.wins.map(({ i, amount }) => (
           <div className="row" key={i}>
             <Face p={g.players[i]} />
@@ -392,6 +470,23 @@ function Results({ t, hide, enterCards }) {
             <b className="push mint">+{fmt(amount)}</b>
           </div>
         ))}
+        {!g.showdown &&
+          g.pots.length > 1 &&
+          g.pots.map(
+            (pot, j) =>
+              pot.shares && (
+                <section className="potSummary" key={j}>
+                  <h3>
+                    {potName(j)} · {fmt(pot.amount)}
+                  </h3>
+                  {pot.shares.map(({ i, amount }) => (
+                    <div key={i}>
+                      {g.players[i].name} · {fmt(amount)}
+                    </div>
+                  ))}
+                </section>
+              ),
+          )}
         {g.showdown && <CardReport game={g} report={g.showdown} />}
         <button className="primary wide" onClick={hide}>
           Done
@@ -412,35 +507,61 @@ function Results({ t, hide, enterCards }) {
         <CardPicker t={t} hide={hide} />
       ) : (
         <>
-          <p>Select the best hand for each pot. Select multiple players to split a tie.</p>
-          {g.pots.map(({ amount, eligible }, j) => (
-            <div key={j}>
-              <h3>
-                {j ? 'Side pot ' + j : 'Main pot'} · {fmt(amount)}
-              </h3>
-              {eligible.map((i) => (
-                <button
-                  key={i}
-                  className={'row pick ' + (selected[j].includes(i) ? 'picked' : '')}
-                  disabled={eligible.length === 1}
-                  onClick={() =>
-                    setSelected(
-                      selected.map((ids, k) =>
-                        k !== j ? ids : ids.includes(i) ? ids.filter((n) => n !== i) : [...ids, i],
-                      ),
-                    )
-                  }
-                >
-                  <Face p={g.players[i]} />
-                  {g.players[i].name}
-                  {selected[j].includes(i) && <Check className="push" />}
-                </button>
-              ))}
-            </div>
-          ))}
+          {refund}
+          <p>
+            Select the strongest hand{g.pots.length > 1 ? ' in the main pot first' : ''}. Tap every tied
+            player to split.
+          </p>
+          {g.pots.map((pot, j) => {
+            const shares = potShares(g, pot, selected[j])
+            const locked = automaticPots[j]
+            return (
+              <section className="potSummary" key={j}>
+                <h3>
+                  {potName(j)} · {fmt(pot.amount)}
+                </h3>
+                {locked && (
+                  <small>
+                    {pot.eligible.length === 1
+                      ? 'Only eligible player'
+                      : 'Same winning hand as the previous pot'}
+                  </small>
+                )}
+                {missing >= 0 && j > missing && !locked ? (
+                  <small>Choose the previous pot first.</small>
+                ) : (
+                  (locked ? selected[j] : pot.eligible).map((i) => (
+                    <button
+                      key={i}
+                      className={'row pick ' + (selected[j].includes(i) ? 'picked' : '')}
+                      aria-pressed={selected[j].includes(i)}
+                      disabled={locked}
+                      onClick={() =>
+                        setPicks([
+                          ...selected.slice(0, j),
+                          selected[j].includes(i) ? selected[j].filter((n) => n !== i) : [...selected[j], i],
+                        ])
+                      }
+                    >
+                      <Face p={g.players[i]} />
+                      <span>{g.players[i].name}</span>
+                      {selected[j].includes(i) && (
+                        <b className="push">
+                          +{fmt(shares.find((s) => s.i === i).amount)} <Check size={16} />
+                        </b>
+                      )}
+                    </button>
+                  ))
+                )}
+              </section>
+            )
+          })}
           <footer>
+            {g.pots.length > 1 && missing >= 0 && (
+              <small>Choose winners for {potName(missing).toLowerCase()}</small>
+            )}
             <button
-              disabled={selected.some((ids) => !ids.length)}
+              disabled={missing >= 0}
               className="primary"
               onClick={() => {
                 t.act({ type: 'award', winners: selected })
@@ -579,10 +700,10 @@ function App() {
           }
         }}
       >
-        {page !== 'table' ? (
+        {page !== 'table' || (!t.saved && t.storageWarning) ? (
           <Lobby
             {...{
-              page,
+              page: page === 'table' ? 'home' : page,
               go,
               t,
               open,
@@ -701,7 +822,7 @@ function App() {
             )}
             {panel === 'ranks' && <Ranks />}
             {panel === 'setup' && <Setup t={t} prefs={prefs} change={change} />}
-            {panel === 'players' && <Players t={t} notify={notify} />}
+            {panel === 'players' && <Players t={t} />}
             {(panel === 'cards' || panel === 'result') && g.phase !== 'betting' && (
               <Results t={t} hide={hide} enterCards={panel === 'cards'} />
             )}

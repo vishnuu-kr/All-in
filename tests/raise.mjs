@@ -79,6 +79,8 @@ try {
   assert.equal(await input.inputValue(), '200')
   assert.match(await text('.betContext'), /Add 10 to raise/)
   assert.ok(await btn('Min 210').isDisabled())
+  assert.equal(await btn('Pot').count(), 0)
+  assert.ok(await btn('Set minimum payment to 210').isEnabled())
   await shot('short')
   await btn('Add 10 chips').tap()
   await btn('Raise +210').click({ delay: 550 })

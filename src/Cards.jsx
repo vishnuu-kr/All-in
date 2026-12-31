@@ -1,7 +1,7 @@
 import React, { useState, useRef, useLayoutEffect } from 'react'
 import { ChevronRight, Crown, Delete, Pencil, Trophy } from 'lucide-react'
 import { categories, contenders, ranks, resolveCards, suits } from './hands'
-import { format as fmt } from './game'
+import { format as fmt, potShares } from './game'
 import { sound } from './sound'
 import './cards.css'
 
@@ -38,9 +38,11 @@ export function CardReport({ game, report }) {
             <Crown size={17} /> {j ? 'Side pot ' + j : 'Main pot'} · {fmt(game.pots[j].amount)}{' '}
             {ids.length > 1 ? ' · Split' : ''}
           </div>
-          {ids.map((i) => (
+          {potShares(game, game.pots[j], ids).map(({ i, amount }) => (
             <div key={i}>
-              <h3>{game.players[i].name}</h3>
+              <h3>
+                {game.players[i].name} · +{fmt(amount)}
+              </h3>
               <span>{report.hands[i].name}</span>
               <Line cards={report.hands[i].cards} highlight={report.hands[i].hole} />
             </div>
@@ -158,7 +160,8 @@ export function CardPicker({ t, hide }) {
       </div>
       <div className="deckPanel">
         <div className="cardLabel">
-          <strong>{activeName}</strong> · Pick a suit and rank
+          <strong>{activeName}</strong> ·{' '}
+          {cursor < 5 ? 'Card ' + (cursor + 1) + ' of 5' : 'Card ' + (((cursor - 5) % 2) + 1) + ' of 2'}
         </div>
         <div className="suitTabs">
           {[...suits].map((s) => (
@@ -318,7 +321,8 @@ function ShowdownLesson() {
       </p>
       <p>
         At showdown, tap Choose winners and select Enter cards to calculate each pot. For a manual tie, select
-        every tied player. A short all-in can only win pots it contributed to.
+        every tied player. The app splits odd chips clockwise from the dealer’s left. Only players who
+        contributed to a side pot can win it.
       </p>
     </>
   )
@@ -362,7 +366,7 @@ export function Guide() {
             ],
             [
               'Choose an amount',
-              'Tap Raise to preview the minimum. Your first chip replaces it. Tap more chips to add them, then hold to confirm. Push a chip to the pot to pay directly. Pull back to cancel.',
+              'Tap Raise to preview the minimum. Your first chip replaces it. Add chips and hold to confirm, or push a chip to pay directly. Pull back to cancel. An oversized chip only previews all in.',
             ],
             [
               'All in',

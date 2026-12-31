@@ -33,7 +33,9 @@ Each player's rack scales with their balance. A full starting stack shows 32 chi
 - Switch **Show avatars** off from New game, Settings, or the table menu. Names, positions and balances remain visible. The choice persists on this device.
 - Adjust effects volume in Settings, or mute using the speaker. Enable **Quick turns** for immediate handoffs.
 - Push a chip to fill the pot ring. The selected chip follows your finger. Swiping the bar lifts all five stacks. Release when armed to send chips into the pot or pull back to cancel.
-- While editing, undo the last chip or use Min, ½ pot, ¾ pot or Pot. Raises use the pot after the call, rounded down to a whole chip, adjusted to the legal range. The tray previews the remaining stack.
+- While editing, undo the last chip or choose a legal preset. Pot fractions use the pot after the call, rounded down to a whole chip. Unavailable amounts are hidden. Dragging a chip that exceeds your remaining stack previews an all-in and waits for a hold.
+- For manual payouts, choose the main pot first and tap every tied winner. The app carries eligible winners into side pots and shows each share before you award the chips. Uncalled chips go back to the player who bet them.
+- Standings rank remaining stacks. Gains and losses include completed hands only. Select a hand in History to review its actions in order and export just that hand.
 
 ## Installable version
 
@@ -48,5 +50,7 @@ Run `npm test` for the rules. With the production preview running, Google Chrome
 [Rules and research](RULES.md) 
 
 The home illustration and chips are original Blender models rendered with Cycles. The images in public are ready to use. To regenerate, install bpy 5.1.2 for Python 3.13, then run `python design/chips.py`, `python design/chips.py hero`, and `node design/pack.mjs`. The game uses pre-rendered transparent layers so the amount and height can change without requiring WebGL.
+
+Run `node tests/audit.mjs` and `node tests/audit.mjs --webkit` for mobile validation, oversized chip previews, side pots, refunds, standings, saved sessions, and filtered exports.
 
 Run `node tests/preferences.mjs` for avatar-free play, draft controls, and quick turns. Run `node tests/lobby.mjs` for home, settings, history export, and offline navigation. The GitHub Pages site uses the root of the `gh-pages` branch. Publish the contents of `dist` and an empty `.nojekyll` there after building. Never publish a local session or an exported log.

@@ -20,6 +20,7 @@ import { format as fmt, options, sum } from './game'
 import { potArt, rackArt } from './art'
 import { useMotion } from './motion'
 import { sound, asset } from './sound'
+import { chipText, wholeChips } from './stakes'
 
 const short = (n) =>
   n >= 1000000 && n % 1000000 === 0
@@ -159,7 +160,7 @@ function Seat({ g, i, n, open, transition, draft }) {
   const acting = g.turn === i
   const stack = win && transition ? p.stack - g.wins.find((w) => w.i === i).amount : p.stack
   const due = acting ? Math.min(p.stack, g.price - p.bet) : 0
-  const sizing = acting && draft != null
+  const sizing = acting && wholeChips(draft) && +draft <= stack && +draft > 0
   const decision = sizing ? fmt(p.bet + Number(draft)) : due ? fmt(due) : 'Free'
   const status = p.out
     ? 'Out'
@@ -169,11 +170,13 @@ function Seat({ g, i, n, open, transition, draft }) {
         ? 'Winner'
         : !p.stack && g.phase !== 'done'
           ? 'All in'
-          : p.bet === 0 && p.action === 'Check'
-            ? 'Check'
-            : p.bet
-              ? '+' + fmt(p.bet)
-              : ''
+          : g.phase === 'showdown'
+            ? 'In showdown'
+            : p.bet === 0 && p.action === 'Check'
+              ? 'Check'
+              : p.bet
+                ? fmt(p.bet) + ' in'
+                : ''
   return (
     <button
       className={
@@ -182,6 +185,21 @@ function Seat({ g, i, n, open, transition, draft }) {
       data-seat={i}
       onClick={() => open('players')}
     >
+      {front && g.phase === 'showdown' && !transition && (
+        <span className="showdownInfo">
+          <b>{g.players.filter((p) => !p.fold).length} players left</b>
+          <span>
+            {
+              [
+                'Deal the flop, turn and river',
+                'Deal the turn and river',
+                'Deal the river',
+                'Compare hands with the board',
+              ][g.street]
+            }
+          </span>
+        </span>
+      )}
       {!p.fold && (
         <span className={front && !g.showdown ? 'backs watermark' : 'backs'} aria-hidden="true">
           {front && g.showdown ? (
@@ -402,7 +420,7 @@ function Finish({ t, open }) {
         <>
           <div>
             <Trophy />
-            <h2>Showdown</h2>
+            <h2>{g.pots.length > 1 ? 'Showdown · ' + g.pots.length + ' pots' : 'Showdown'}</h2>
           </div>
           <small>
             <button className="findWinner" onClick={() => open('cards')}>
@@ -444,8 +462,9 @@ function Controls({ t, open, amount, setAmount }) {
   const max = p?.stack ?? 0
   const verb = g.price ? 'Raise' : 'Bet'
   const editing = amount !== null
-  const payment = Number(amount)
-  const valid = editing && Number.isSafeInteger(payment) && payment >= min && payment <= max
+  const malformed = editing && amount !== '' && !wholeChips(amount)
+  const payment = malformed ? 0 : Number(amount)
+  const valid = editing && !malformed && payment >= min && payment <= max
   function commit(chips, selected, origins) {
     act({ type: 'raise', amount: p.bet + chips, colors: selected, origins })
   }
@@ -472,8 +491,8 @@ function Controls({ t, open, amount, setAmount }) {
           ? total < min
             ? 'Add ' + fmt(min - total) + ' more to ' + verb.toLowerCase()
             : total === max
-              ? guardAllIn
-                ? 'Release to prepare'
+              ? guardAllIn || chipTotal(i) > max
+                ? 'Release to preview all in'
                 : 'Release for all in'
               : 'Release to pay ' + fmt(total)
           : horizontal
@@ -483,12 +502,11 @@ function Controls({ t, open, amount, setAmount }) {
     },
     drop(i, origins) {
       const total = Math.min(max, chipTotal(i))
-      if (guardAllIn && total === max) return allIn()
-      if (total < min) {
+      if (total < min || chipTotal(i) > max || (guardAllIn && total === max)) {
         addChip(null, i)
         return
       }
-      commit(total, chipTotal(i) > max ? [] : [i, ...colors], origins)
+      commit(total, [i, ...colors], origins)
     },
   })
   if (g.phase !== 'betting') return <Finish t={t} open={open} />
@@ -516,7 +534,8 @@ function Controls({ t, open, amount, setAmount }) {
     ['½ pot', call + Math.floor(potAfterCall * 0.5)],
     ['¾ pot', call + Math.floor(potAfterCall * 0.75)],
     ['Pot', call + potAfterCall],
-  ]
+  ].filter(([, n], i, all) => n >= min && n <= max && (i === 0 || n !== all[i - 1][1]))
+  const minOnly = presets.length === 1
   function reset() {
     adjust(null)
     sound('remove')
@@ -576,13 +595,21 @@ function Controls({ t, open, amount, setAmount }) {
               </>
             ) : (
               <b>
-                {payment < min
-                  ? 'Add ' + fmt(min - payment) + ' to ' + verb.toLowerCase()
-                  : 'Only ' + fmt(max) + ' available'}
+                {malformed
+                  ? 'Use whole chips only'
+                  : payment < min
+                    ? 'Add ' + fmt(min - payment) + ' to ' + verb.toLowerCase()
+                    : 'Only ' + fmt(max) + ' available'}
               </b>
             )
           ) : !canRaise ? (
-            <b>{call === p.stack ? 'Calling uses your full stack' : 'Raising is closed'}</b>
+            <b>
+              {call === p.stack
+                ? 'Calling uses your full stack'
+                : g.players.every((other) => other === p || other.fold || !other.stack)
+                  ? 'Everyone else is all in'
+                  : 'Short all-in · Call or fold'}
+            </b>
           ) : p.bet > 0 ? (
             <span>{fmt(p.bet)} already in</span>
           ) : null}
@@ -635,26 +662,24 @@ function Controls({ t, open, amount, setAmount }) {
           >
             <Undo2 size={17} />
           </button>
-          {presets.map(([label, n]) => {
-            const value = Math.min(max, Math.max(min, n))
-            return (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={payment === value && n === value}
-                title={label + ' · Pay ' + fmt(value) + (value === max ? ' (all in)' : '')}
-                onClick={() => {
-                  adjust(value, label === 'Min')
-                  sound('select')
-                }}
-              >
-                {label}
-              </button>
-            )
-          })}
+          {presets.map(([label, n]) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={minOnly ? 'Set minimum payment to ' + fmt(n) : label}
+              aria-pressed={payment === n}
+              title={label + ' · Pay ' + fmt(n) + (n === max ? ' (all in)' : '')}
+              onClick={() => {
+                adjust(n, label === 'Min')
+                sound('select')
+              }}
+            >
+              {minOnly && fmt(n).length <= 9 ? (payment === n ? 'Min ' : 'Set to ') + fmt(n) : label}
+            </button>
+          ))}
           <div className="swipe" aria-hidden="true" {...rack(null)} data-disabled="false">
             <ChevronsUp size={15} />
-            All in
+            {minOnly ? 'Swipe all in' : 'All in'}
           </div>
         </div>
       ) : canRaise ? (
@@ -686,7 +711,7 @@ function Controls({ t, open, amount, setAmount }) {
                 style={{ '--digits': Math.max(1, String(amount).length) }}
                 value={amount}
                 onFocus={(e) => e.target.select()}
-                onChange={(e) => adjust(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                onChange={(e) => adjust(chipText(e.target.value))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') e.currentTarget.blur()
                   if (e.key === 'Escape') reset()
@@ -695,7 +720,7 @@ function Controls({ t, open, amount, setAmount }) {
             </label>
             <button
               aria-label="Increase"
-              disabled={payment >= max}
+              disabled={malformed || payment >= max}
               onClick={() => adjust(Math.min(max, payment + g.small))}
             >
               <Plus />
