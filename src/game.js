@@ -248,6 +248,7 @@ export function move(state, action) {
       'Choose a legal bet total.',
     )
     p.action = (g.price ? 'Raise to ' : 'Bet ') + format(amount)
+    if (p.bet) p.action += ' · Paid ' + format(amount - p.bet)
     pay(p, amount - p.bet)
     g.increment = Math.max(g.increment, amount - g.price)
     g.price = amount

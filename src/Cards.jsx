@@ -358,7 +358,11 @@ export function Guide() {
             ['Check / Call', 'Check for free when matched, or call the amount shown.'],
             [
               'Bet / Raise',
-              'Your first chip sets the total. Each extra chip adds its value. Hold Raise to commit, or push a chip toward the pot and release when the ring lights. Pull back to cancel.',
+              'Buttons show what you pay now. Raise +200 includes the 100 call and a 100 raise. If you already put in 50 this round, your round total becomes 250.',
+            ],
+            [
+              'Choose an amount',
+              'Tap Raise to preview the minimum. Your first chip replaces it. Tap more chips to add them, then hold to confirm. Push a chip to the pot to pay directly. Pull back to cancel.',
             ],
             [
               'All in',

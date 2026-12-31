@@ -337,6 +337,16 @@
 .betContext b {
   color: var(--gold);
 }
+.paymentSplit span {
+  white-space: nowrap;
+}
+@media (min-width: 741px) and (min-height: 571px) {
+  .betContext .leftover {
+    border-left: var(--rim);
+    padding-left: 10px;
+    margin-left: 2px;
+  }
+}
 #root .side {
   font-weight: 620;
   min-height: 40px;
@@ -1636,6 +1646,21 @@
 }
 #root .app .stepper input {
   font-variant-numeric: tabular-nums;
+}
+#root .app .stepper[data-wide] {
+  padding-inline: 0;
+  gap: 0;
+}
+#root .app .stepper[data-wide] button {
+  width: 18%;
+}
+#root .app .stepper[data-wide] label {
+  min-width: 0;
+  container-type: inline-size;
+}
+#root .app .stepper[data-wide] input {
+  font-size: min(18px, calc(152cqw / var(--digits)));
+  letter-spacing: -0.03em;
 }
 @media (orientation: portrait) and (max-width: 740px) {
   #root .app .end.settled .actions > button {

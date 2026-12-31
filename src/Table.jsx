@@ -160,7 +160,7 @@ function Seat({ g, i, n, open, transition, draft }) {
   const stack = win && transition ? p.stack - g.wins.find((w) => w.i === i).amount : p.stack
   const due = acting ? Math.min(p.stack, g.price - p.bet) : 0
   const sizing = acting && draft != null
-  const decision = sizing ? fmt(+draft) : due ? fmt(due) : 'Free'
+  const decision = sizing ? fmt(p.bet + Number(draft)) : due ? fmt(due) : 'Free'
   const status = p.out
     ? 'Out'
     : p.fold
@@ -216,7 +216,7 @@ function Seat({ g, i, n, open, transition, draft }) {
         </span>
         {front && acting && (
           <span className="decision" data-sizing={sizing} style={{ '--digits': decision.length }}>
-            <small>{sizing ? (g.price ? 'Raise to' : 'Bet') : due ? 'To call' : 'To check'}</small>
+            <small>{sizing ? (p.bet ? 'Round total' : 'You pay') : due ? 'To call' : 'To check'}</small>
             <strong>{decision}</strong>
           </span>
         )}
@@ -239,13 +239,7 @@ function Announcement({ tx }) {
   const detail =
     type === 'win'
       ? after.wins.map((w) => after.players[w.i].name + ' +' + fmt(w.amount)).join(' · ')
-      : before.players[before.turn].name +
-        (paid
-          ? ' · ' +
-            (type === 'raise' && before.price
-              ? 'to ' + fmt(before.players[before.turn].bet + paid)
-              : fmt(paid))
-          : '')
+      : before.players[before.turn].name + (paid ? ' · Paid ' + fmt(paid) : '')
   return (
     <div className="announcement cue" role="status">
       {type === 'win' && <Trophy className="victoryCup" aria-hidden="true" />}
@@ -443,55 +437,58 @@ function Controls({ t, open, amount, setAmount }) {
   const [draftSteps, setDraftSteps] = useState([])
   const [suggested, setSuggested] = useState(false)
   const p = g.players[g.turn]
-  const { call, min, max, canRaise } = options(g)
+  // Every control works in chips leaving the stack now. Only the rules engine
+  // takes a round total, so convert at the two boundaries, here and in commit.
+  const { call, min: minTotal, canRaise } = options(g)
+  const min = canRaise ? minTotal - p.bet : 0
+  const max = p?.stack ?? 0
   const verb = g.price ? 'Raise' : 'Bet'
   const editing = amount !== null
-  const valid = Number.isSafeInteger(+amount) && +amount >= min && +amount <= max
+  const payment = Number(amount)
+  const valid = editing && Number.isSafeInteger(payment) && payment >= min && payment <= max
+  function commit(chips, selected, origins) {
+    act({ type: 'raise', amount: p.bet + chips, colors: selected, origins })
+  }
   const allIn = (origins) => {
     if (!canRaise) return
     if (guardAllIn) {
       adjust(max)
       sound('select')
-    } else act({ type: 'raise', amount: max, origins })
+    } else commit(max, [], origins)
   }
-  // The displayed minimum is a suggestion. Only chips and deliberate edits count toward a total.
-  const chipTotal = (i) => (editing && !suggested ? +amount : 0) + g.chips[i]
-  const target = (i) => Math.min(max, chipTotal(i))
+  // The first chip replaces the suggested minimum.
+  const chipTotal = (i) => (editing && !suggested ? payment : 0) + g.chips[i]
+  const actionName = (n) => (n === max ? 'All in' : verb)
+  const actionAmount = (n) => (actionName(n) === 'Raise' ? '+' : '') + fmt(n)
   const rack = useRack({
     busy: !!t.transition,
     allIn,
     add: addChip,
     preview(i, ready, horizontal) {
-      const total = target(i)
-      const label = total === max ? 'All in' : verb + ' to'
+      const total = Math.min(max, chipTotal(i))
       return [
-        label + ' ' + fmt(total),
+        total < min ? 'Draft ' + fmt(total) : actionName(total) + ' ' + actionAmount(total),
         ready
           ? total < min
-            ? 'Add to draft · Min ' + fmt(min)
+            ? 'Add ' + fmt(min - total) + ' more to ' + verb.toLowerCase()
             : total === max
               ? guardAllIn
                 ? 'Release to prepare'
                 : 'Release for all in'
-              : 'Release to bet'
+              : 'Release to pay ' + fmt(total)
           : horizontal
             ? 'Push left or drag to pot'
             : 'Push up or drag to pot',
       ]
     },
     drop(i, origins) {
-      const total = target(i)
+      const total = Math.min(max, chipTotal(i))
       if (guardAllIn && total === max) return allIn()
       if (total < min) {
         addChip(null, i)
         return
       }
-      act({
-        type: 'raise',
-        amount: total,
-        colors: chipTotal(i) > max ? [] : [i, ...colors],
-        origins,
-      })
+      commit(total, chipTotal(i) > max ? [] : [i, ...colors], origins)
     },
   })
   if (g.phase !== 'betting') return <Finish t={t} open={open} />
@@ -516,9 +513,9 @@ function Controls({ t, open, amount, setAmount }) {
   const potAfterCall = sum(g.players, 'paid') + call
   const presets = [
     ['Min', min],
-    ['½ pot', g.price + Math.floor(potAfterCall * 0.5)],
-    ['¾ pot', g.price + Math.floor(potAfterCall * 0.75)],
-    ['Pot', g.price + potAfterCall],
+    ['½ pot', call + Math.floor(potAfterCall * 0.5)],
+    ['¾ pot', call + Math.floor(potAfterCall * 0.75)],
+    ['Pot', call + potAfterCall],
   ]
   function reset() {
     adjust(null)
@@ -541,11 +538,11 @@ function Controls({ t, open, amount, setAmount }) {
     setColors(total > max ? [] : [...colors.slice(-31), i])
   }
   function submit() {
-    if (valid) act({ type: 'raise', amount: +amount, colors })
-    else if (!editing) act({ type: 'raise', amount: min })
+    if (valid) commit(payment, colors)
+    else if (!editing) commit(min)
   }
-  const totalVerb = valid ? (+amount === max ? 'All in' : verb) : +amount < min ? 'Min' : 'Max'
-  const totalAmount = fmt(valid ? +amount : +amount < min ? min : max)
+  const totalVerb = valid ? actionName(payment) : payment < min ? 'Min' : 'Max'
+  const totalAmount = valid ? actionAmount(payment) : fmt(payment < min ? min : max)
   return (
     <section
       className={'controls' + (editing ? ' editing' : '') + (!canRaise ? ' matchOnly' : '')}
@@ -562,19 +559,33 @@ function Controls({ t, open, amount, setAmount }) {
           {editing ? <RotateCcw /> : <Undo2 />}
           <span>{editing ? 'Clear' : 'Undo'}</span>
         </button>
-        <div className="betContext" aria-live="polite">
+        <div className="betContext" aria-live="polite" aria-atomic="true">
           {editing ? (
             valid ? (
               <>
-                <b>Pay {fmt(+amount - p.bet)}</b>
-                <span className="leftover">{fmt(max - Number(amount))} left</span>
+                <b className="paymentSplit">
+                  {call ? (
+                    <>
+                      <span>Call {fmt(call)}</span> <span>+ raise {fmt(payment - call)}</span>
+                    </>
+                  ) : (
+                    'Pay ' + fmt(payment)
+                  )}
+                </b>
+                <span className="leftover">{fmt(max - payment)} left</span>
               </>
             ) : (
-              <b>{+amount < min ? 'Add ' + fmt(min - +amount) + ' more' : 'Maximum ' + totalAmount}</b>
+              <b>
+                {payment < min
+                  ? 'Add ' + fmt(min - payment) + ' to ' + verb.toLowerCase()
+                  : 'Only ' + fmt(max) + ' available'}
+              </b>
             )
-          ) : (
-            !canRaise && <b>{call === p.stack ? 'Calling uses your full stack' : 'Raising is closed'}</b>
-          )}
+          ) : !canRaise ? (
+            <b>{call === p.stack ? 'Calling uses your full stack' : 'Raising is closed'}</b>
+          ) : p.bet > 0 ? (
+            <span>{fmt(p.bet)} already in</span>
+          ) : null}
         </div>
         {canRaise && (
           <div className="chips" data-deep={heights.some((n) => n > 8) || undefined}>
@@ -583,7 +594,7 @@ function Controls({ t, open, amount, setAmount }) {
                 key={v}
                 aria-label={'Add ' + fmt(v) + ' chips'}
                 title={'Tap to add ' + fmt(v) + ' or push toward the pot to bet'}
-                disabled={!canRaise || (editing && !suggested && +amount === max)}
+                disabled={!canRaise || (editing && !suggested && payment >= max)}
                 {...rack(i)}
                 data-selected={!!counts[i] || undefined}
               >
@@ -630,8 +641,8 @@ function Controls({ t, open, amount, setAmount }) {
               <button
                 key={label}
                 type="button"
-                aria-pressed={+amount === value}
-                title={label + ' · ' + fmt(value)}
+                aria-pressed={payment === value && n === value}
+                title={label + ' · Pay ' + fmt(value) + (value === max ? ' (all in)' : '')}
                 onClick={() => {
                   adjust(value, label === 'Min')
                   sound('select')
@@ -657,20 +668,22 @@ function Controls({ t, open, amount, setAmount }) {
       ) : null}
       {editing ? (
         <div className="actions edit">
-          <div className="stepper">
+          <div className="stepper" data-wide={String(amount).length >= 8 || undefined}>
             <button
               aria-label="Decrease"
-              disabled={+amount <= min}
-              onClick={() => adjust(Math.max(min, +amount - g.small))}
+              disabled={payment <= min}
+              onClick={() => adjust(Math.min(max, Math.max(min, payment - g.small)))}
             >
               <Minus />
             </button>
             <label>
-              {verb} to
+              You pay
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="Bet total"
+                aria-label="You pay"
+                aria-invalid={!valid}
+                style={{ '--digits': Math.max(1, String(amount).length) }}
                 value={amount}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => adjust(e.target.value.replace(/\D/g, '').slice(0, 12))}
@@ -680,7 +693,11 @@ function Controls({ t, open, amount, setAmount }) {
                 }}
               />
             </label>
-            <button aria-label="Increase" onClick={() => adjust(Math.min(max, +amount + g.small))}>
+            <button
+              aria-label="Increase"
+              disabled={payment >= max}
+              onClick={() => adjust(Math.min(max, payment + g.small))}
+            >
               <Plus />
             </button>
           </div>
@@ -693,7 +710,6 @@ function Controls({ t, open, amount, setAmount }) {
           >
             <ChevronsUp />
             {totalVerb}
-            {valid && +amount !== max && g.price > 0 ? ' to' : ''}
           </Hold>
         </div>
       ) : (
@@ -714,8 +730,8 @@ function Controls({ t, open, amount, setAmount }) {
           {canRaise && (
             <Hold
               className="primary"
-              amount={fmt(min)}
-              label={verb}
+              amount={actionAmount(min)}
+              label={actionName(min) + ' ' + actionAmount(min)}
               onTap={() => {
                 adjust(min, true)
                 sound('select')
@@ -723,7 +739,7 @@ function Controls({ t, open, amount, setAmount }) {
               onCommit={submit}
             >
               <ChevronsUp />
-              {min === max ? 'All in' : g.price ? 'Raise to' : verb}
+              {actionName(min)}
             </Hold>
           )}
         </div>
