@@ -32,6 +32,9 @@ import './interaction.css'
 import { CardPicker, CardReport, Guide, Ranks } from './Cards'
 import { Lobby, usePrefs, usePage, useAwake } from './Lobby'
 import './room.css'
+import { Vault, Host, Practice, Corrections, LevelTime, ClockPanel } from './Session'
+import { useOffline } from './offline'
+import './finish.css'
 
 const validField = (v) => wholeChips(v) && validAmount(+v)
 function NumberField({ value, onChange, ...attrs }) {
@@ -48,6 +51,40 @@ function NumberField({ value, onChange, ...attrs }) {
   )
 }
 function Setup({ t, prefs, change }) {
+  const [templates, update] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('allInLineups')) || []
+    } catch {
+      return []
+    }
+  })
+  const [title, setTitle] = useState('')
+  const [notice, tell] = useState('')
+  function store(next) {
+    try {
+      localStorage.setItem('allInLineups', JSON.stringify(next))
+      update(next)
+      tell('Lineups saved on this device.')
+    } catch {
+      tell('Could not save this lineup.')
+    }
+  }
+  function reorder(i, d) {
+    const list = players.slice(),
+      person = list[dealer]
+    list.splice(i + d, 0, ...list.splice(i, 1))
+    setPlayers(list)
+    setDealer(list.indexOf(person))
+  }
+  function apply(item) {
+    setStack(item.stack)
+    setBlinds({ small: item.small, big: item.big })
+    setCustomChips(item.chips)
+    setPlayers(item.players)
+    setDealer(item.dealer)
+    sound('select')
+    tell('Loaded ' + item.title)
+  }
   const [stack, setStack] = useState(t.game.startingStack || 10000)
   const [blinds, setBlinds] = useState(null)
   const [customChips, setCustomChips] = useState(null)
@@ -144,6 +181,59 @@ function Setup({ t, prefs, change }) {
         }
       }}
     >
+      <details className="lineups">
+        <summary>Saved lineups {templates.length ? '· ' + templates.length : ''}</summary>
+        {templates.map((item) => (
+          <div className="splitLine" key={item.title}>
+            <button type="button" onClick={() => apply(item)}>
+              {item.title} · {item.players.length}
+            </button>
+            <button
+              type="button"
+              aria-label={'Delete ' + item.title}
+              onClick={() => store(templates.filter((a) => a !== item))}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        ))}
+        <div className="duoButtons">
+          <input
+            placeholder="Lineup name"
+            aria-label="Lineup name"
+            maxLength={28}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <button
+            type="button"
+            disabled={!!problem || !title.trim()}
+            onClick={() => {
+              store([
+                ...templates.filter((a) => a.title !== title.trim()),
+                {
+                  title: title.trim(),
+                  stack,
+                  small,
+                  big,
+                  chips,
+                  dealer,
+                  players: players.map(({ name, stack, avatar, custom }) => ({
+                    name,
+                    stack,
+                    avatar,
+                    custom,
+                  })),
+                },
+              ])
+              setTitle('')
+            }}
+          >
+            {templates.some((a) => a.title === title.trim()) ? 'Update' : 'Save'}
+          </button>
+        </div>
+        <small role="status">{notice}</small>
+      </details>
       <div className="stakeHead">
         <label htmlFor="startingStack" className="roomLabel">
           Starting stack
@@ -188,7 +278,7 @@ function Setup({ t, prefs, change }) {
         <div className="roomLabel">Blinds &amp; chips</div>
         {blinds || customChips ? (
           <button type="button" onClick={auto}>
-            Use auto
+            Custom · Reset
           </button>
         ) : (
           <small>Auto · {prefs.depth} BB target</small>
@@ -236,7 +326,12 @@ function Setup({ t, prefs, change }) {
             </label>
           ))}
         </div>
-        <small>Chips are sorted from low to high when you start.</small>
+        <small>
+          Chips are sorted from low to high when you start.{' '}
+          {automaticChips && (+small % Math.min(...chips) || +big % Math.min(...chips))
+            ? 'Use the number pad for exact change.'
+            : ''}
+        </small>
       </details>
       {!problem && +stack <= +big && (
         <div className="setupError">The starting stack is at most one big blind.</div>
@@ -282,6 +377,42 @@ function Setup({ t, prefs, change }) {
           Reset individual stacks to {fmt(+stack)}
         </button>
       )}
+      <details className="lineups">
+        <summary>Seat order &amp; dealer</summary>
+        <div className="duoButtons">
+          <button type="button" onClick={() => setDealer(Math.floor(Math.random() * players.length))}>
+            Random dealer
+          </button>
+          <button type="button" onClick={() => setDealer((dealer + 1) % players.length)}>
+            Rotate
+          </button>
+        </div>
+        {players.map((p, i) => (
+          <div className="splitLine" key={i}>
+            <b>
+              {i + 1}. {p.name} {i === dealer ? '· D' : ''}
+            </b>
+            <div className="duoButtons">
+              <button
+                type="button"
+                aria-label={'Move ' + p.name + ' up'}
+                disabled={!i}
+                onClick={() => reorder(i, -1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={'Move ' + p.name + ' down'}
+                disabled={i === players.length - 1}
+                onClick={() => reorder(i, 1)}
+              >
+                ↓
+              </button>
+            </div>
+          </div>
+        ))}
+      </details>
       {players.map((p, i) => (
         <div className="setupRow" key={i} ref={i === players.length - 1 ? lastRow : null}>
           {prefs.avatars && (
@@ -330,7 +461,7 @@ function Setup({ t, prefs, change }) {
         <Plus size={16} /> Add player
       </button>
       <footer>
-        {t.saved && !problem && <small>Starting replaces the current game and history.</small>}
+        {t.saved && !problem && <small>Your current game will be archived.</small>}
         {problem && (
           <div role="alert" className="setupError">
             <button
@@ -365,6 +496,8 @@ function Players({ t }) {
     return () => cancelAnimationFrame(frame)
   }, [g.turn])
   function status(p, i) {
+    if (p.left) return 'Left · ' + fmt(p.withdrawn) + ' taken'
+    if (p.away) return 'Sitting out'
     if (g.phase === 'done') return p.stack ? 'Ready' : 'Out'
     if (p.out) return 'Out'
     if (p.fold) return 'Folded'
@@ -377,12 +510,16 @@ function Players({ t }) {
     [amount, setAmount] = useState(10000)
   return (
     <>
+      <Host t={t} />
       {g.players.map((p, i) => (
         <React.Fragment key={i}>
           <div className="row playerRow" data-acting={i === g.turn} ref={i === g.turn ? acting : null}>
             <Face p={p} />
             <div>
-              <b>{p.name}</b> <small>{position(g, i)}</small>
+              <b>
+                {i + 1} · {p.name}
+              </b>{' '}
+              <small>{position(g, i)}</small>
               <br />
               <small>
                 {status(p, i)}
@@ -395,7 +532,7 @@ function Players({ t }) {
               </small>
             </div>
             <b className="push">{fmt(p.stack)}</b>
-            {g.phase === 'done' && (
+            {g.phase === 'done' && !p.left && !g.scheduled?.length && (
               <button
                 aria-label={'Rebuy for ' + p.name}
                 onClick={() => {
@@ -423,7 +560,7 @@ function Players({ t }) {
               </button>
               <small>
                 {validField(amount)
-                  ? 'New stack ' + fmt(p.stack + Number(amount))
+                  ? p.name + ' · ' + fmt(p.stack) + ' → ' + fmt(p.stack + Number(amount)) + ' chips'
                   : 'Enter 1 to 999,999,999 whole chips.'}
               </small>
             </div>
@@ -432,8 +569,8 @@ function Players({ t }) {
       ))}
       <p>
         {g.phase === 'done'
-          ? 'Tap + to add chips before the next hand.'
-          : 'Stacks exclude chips already in the pot. You can rebuy after this hand.'}
+          ? 'Add chips between hands. Top-ups are recorded separately from winnings.'
+          : 'Stacks exclude chips in the pot. Review scheduled seat changes before the next deal.'}
       </p>
     </>
   )
@@ -470,8 +607,8 @@ function Results({ t, hide, enterCards }) {
             <b className="push mint">+{fmt(amount)}</b>
           </div>
         ))}
+        {g.voided && <p>Misdeal · all contributions returned.</p>}
         {!g.showdown &&
-          g.pots.length > 1 &&
           g.pots.map(
             (pot, j) =>
               pot.shares && (
@@ -479,6 +616,8 @@ function Results({ t, hide, enterCards }) {
                   <h3>
                     {potName(j)} · {fmt(pot.amount)}
                   </h3>
+                  <small>Eligible · {pot.eligible.map((i) => g.players[i].name).join(', ')}</small>
+                  <Odd game={g} pot={pot} shares={pot.shares} />
                   {pot.shares.map(({ i, amount }) => (
                     <div key={i}>
                       {g.players[i].name} · {fmt(amount)}
@@ -520,6 +659,7 @@ function Results({ t, hide, enterCards }) {
                 <h3>
                   {potName(j)} · {fmt(pot.amount)}
                 </h3>
+                <Odd game={g} pot={pot} shares={shares} />
                 {locked && (
                   <small>
                     {pot.eligible.length === 1
@@ -575,6 +715,19 @@ function Results({ t, hide, enterCards }) {
       )}
     </>
   )
+}
+function Odd({ game, pot, shares }) {
+  const count = pot.amount % shares.length
+  return count ? (
+    <p>
+      Odd chip{count > 1 ? 's' : ''} to{' '}
+      {shares
+        .slice(0, count)
+        .map((s) => game.players[s.i].name)
+        .join(', ')}{' '}
+      · first tied seats left of the dealer.
+    </p>
+  ) : null
 }
 function Dialog({ title, hide, children }) {
   const ref = useRef()
@@ -635,12 +788,13 @@ function App() {
   }
   const t = useTable(
     notify,
-    () => {
+    (playing) => {
       hide()
-      go('table')
+      go(playing ? 'table' : 'home')
     },
     prefs.instant,
   )
+  t.offline = useOffline()
   const toggle = () => {
     setAudio(!enabled)
     setEnabled(!enabled)
@@ -658,8 +812,17 @@ function App() {
     hide()
     if (page !== 'table' && t.transition) t.settle()
   }, [page])
+  useEffect(() => {
+    const page = document.querySelector('.lobbyPage')
+    if (page) page.scrollTop = 0
+  }, [page])
   const g = t.game
   const titles = {
+    clock: 'Blind clock',
+    vault: 'Games & backups',
+    fix: 'Correct a hand',
+    practice: 'Practice',
+    rematch: 'Rematch',
     ranks: 'Hand rankings',
     setup: 'New game',
     players: 'Players',
@@ -681,17 +844,41 @@ function App() {
       {toast}
     </div>
   )
+  if (!t.ready)
+    return (
+      <div className="splash">
+        <img src={asset('/mark.svg')} alt="Opening All In" />
+      </div>
+    )
+  if (t.readOnly)
+    return (
+      <div className="splash">
+        <h2>Table open in another tab</h2>
+        <p>Switch here to continue with the latest saved game.</p>
+        <button className="primary" onClick={t.takeover}>
+          Take over here
+        </button>
+      </div>
+    )
   return (
     <ShowAvatars.Provider value={prefs.avatars}>
       <div
         data-avatars={prefs.avatars}
-        className={page === 'table' ? 'app' : 'shell'}
+        data-handoff={!!prefs.handoff && g.phase === 'betting'}
+        data-quiet={!!prefs.quiet}
+        data-four={!!prefs.four}
+        data-contrast={!!prefs.contrast}
+        className={page === 'table' && t.saved ? 'app' : 'shell'}
         data-instant={prefs.instant}
         data-haptics={prefs.haptics}
         data-focus={!prefs.seats}
         data-phase={g.phase}
         data-motion={t.transition?.type}
         aria-busy={!!t.transition}
+        onKeyDownCapture={(e) => {
+          if (e.key === 'Escape' && !panel && !t.transition && e.target.tagName !== 'INPUT')
+            document.querySelector('[aria-label="Clear bet"]')?.click()
+        }}
         style={{ '--hold': prefs.holdTime + 'ms' }}
         onPointerDownCapture={prime}
         onTouchEndCapture={prime}
@@ -702,7 +889,13 @@ function App() {
           }
         }}
       >
-        {page !== 'table' || (!t.saved && t.storageWarning) ? (
+        {t.storageWarning && (
+          <div role="alert" className="saveError">
+            {t.storageWarning} {t.saved && <button onClick={t.backup}>Backup</button>}
+            <button onClick={t.retry}>Retry</button>
+          </div>
+        )}
+        {page !== 'table' || !t.saved ? (
           <Lobby
             {...{
               page: page === 'table' ? 'home' : page,
@@ -747,9 +940,15 @@ function App() {
                 </span>
               </div>
               <nav>
-                <button className="new" aria-label="New game" title="New game" onClick={() => open('setup')}>
-                  <Plus size={17} /> <span>New game</span>
-                </button>
+                {g.clock ? (
+                  <button className="levelTimer" aria-label="Blind clock" onClick={() => open('clock')}>
+                    <LevelTime clock={g.clock} />
+                  </button>
+                ) : (
+                  <button className="icon" aria-label="Correct a hand" onClick={() => open('fix')}>
+                    <History size={19} />
+                  </button>
+                )}
                 <button
                   className="navIcon"
                   aria-label="Players"
@@ -784,6 +983,30 @@ function App() {
         )}
         {panel ? (
           <Dialog key={panel} title={titles[panel]} hide={hide}>
+            {panel === 'clock' && <ClockPanel t={t} />}
+            {panel === 'vault' && <Vault t={t} />}
+            {panel === 'fix' && <Corrections t={t} hide={hide} />}
+            {panel === 'practice' && <Practice prefs={prefs} />}
+            {panel === 'rematch' && (
+              <>
+                <p>
+                  Archive this game and restart with the same players, starting stacks and blinds. The dealer
+                  moves one seat.
+                </p>
+                <button
+                  className="primary wide"
+                  onClick={() =>
+                    t.start({
+                      ...g,
+                      dealer: (g.dealer + 1) % g.players.length,
+                      players: g.players.map((p) => ({ ...p, stack: p.startingStack })),
+                    })
+                  }
+                >
+                  Archive &amp; play again
+                </button>
+              </>
+            )}
             {panel === 'menu' && (
               <>
                 <button className="row pick" onClick={() => visit('home')}>
@@ -804,7 +1027,8 @@ function App() {
                   <span>Show avatars</span>
                   <i />
                 </button>
-                {menu(Plus, 'New game', 'setup')}
+                {menu(History, 'Correct a hand', 'fix')}
+                {menu(Coins, 'Blind clock', 'clock')}
                 {menu(Layers, 'Players & stacks', 'players')}
                 {menu(History, 'Hand history', 'history')}
                 <button className="row pick" onClick={() => visit('standings')}>
@@ -819,6 +1043,10 @@ function App() {
                   Settings
                   <ChevronRight className="push" size={18} />
                 </button>
+                {menu(BookOpen, 'Practice', 'practice')}
+                {menu(Layers, 'Games & backups', 'vault')}
+                {menu(History, 'Rematch', 'rematch')}
+                {menu(Plus, 'New game', 'setup')}
                 <p>Pass & play · No-limit Texas Hold’em</p>
               </>
             )}
@@ -827,6 +1055,22 @@ function App() {
             {panel === 'players' && <Players t={t} />}
             {(panel === 'cards' || panel === 'result') && g.phase !== 'betting' && (
               <Results t={t} hide={hide} enterCards={panel === 'cards'} />
+            )}
+            {panel === 'history' && (
+              <div className="detailBox">
+                <small>Hand #{g.hand} · Contributions</small>
+                {g.players
+                  .filter((p) => p.paid)
+                  .map((p) => (
+                    <div className="splitLine" key={p.name}>
+                      {p.name}
+                      <b>{fmt(p.paid)}</b>
+                    </div>
+                  ))}
+                <button className="secondary wide" onClick={() => visit('activity')}>
+                  Full history &amp; replay
+                </button>
+              </div>
             )}
             {panel === 'history' &&
               g.log
@@ -840,7 +1084,14 @@ function App() {
                     {entry.text}
                   </div>
                 ))}
-            {panel === 'rules' && <Guide />}
+            {panel === 'rules' && (
+              <>
+                <button className="secondary wide" onClick={() => open('practice')}>
+                  Try a practice hand
+                </button>
+                <Guide />
+              </>
+            )}
             {message}
           </Dialog>
         ) : (
@@ -851,5 +1102,3 @@ function App() {
   )
 }
 createRoot(document.getElementById('root')).render(<App />)
-if (import.meta.env.PROD && location.protocol !== 'file:' && 'serviceWorker' in navigator)
-  navigator.serviceWorker.register('./sw.js').catch(() => {})

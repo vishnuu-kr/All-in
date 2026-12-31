@@ -1,3 +1,4 @@
+import { savedGame, emptyDB } from './db.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
@@ -32,9 +33,10 @@ try {
       big: 10,
       chips: [1, 5, 10, 25, 100],
     })
-  const saved = () => p.evaluate(() => JSON.parse(localStorage.localTable).game)
+  const saved = () => savedGame(p)
   await p.goto((process.env.APP_URL || 'http://localhost:4173/') + '#table')
   const load = async (g) => {
+    await emptyDB(p)
     await p.evaluate((game) => {
       localStorage.localTable = JSON.stringify({ game, prev: { players: [{}, {}] } })
       localStorage.allInOptions = JSON.stringify({ instant: true })
@@ -65,6 +67,7 @@ try {
   assert.match(await p.locator('.playerRow').first().innerText(), /10 to call/)
   await shot('players')
   await btn('Close').tap()
+  await btn('Table menu').tap()
   await btn('New game').tap()
   await field('Starting stack').fill('5.5')
   assert.ok(await btn('Start game').isDisabled())
@@ -143,13 +146,14 @@ try {
   const log = readFileSync(await file.path(), 'utf8')
   assert.match(log, /^#1 .*Ana deals/)
   assert.doesNotMatch(log, /#2 /)
+  await emptyDB(p)
   await p.evaluate(() => {
     localStorage.localTable = '{"game":{"players":[{},{}]}}'
     location.hash = 'table'
   })
   await p.reload()
   await btn('New game').waitFor()
-  assert.match(await p.locator('.kicker').first().innerText(), /load the saved table/i)
+  assert.match(await p.locator('.kicker').first().innerText(), /Save unavailable/i)
   assert.deepEqual(errors, [])
   console.log(engine.name(), 'mobile audit passed')
 } finally {

@@ -154,7 +154,7 @@ function flash(point, delay, big) {
     glint,
     [
       { opacity: 0, transform: 'scale(.08,.5)' },
-      { opacity: 1, transform: 'scale(.6,1.2)', offset: 0.15 },
+      { opacity: 1, transform: 'scale(.72,1.06)', offset: 0.15 },
       { opacity: 0, transform: 'scale(' + (big ? 1.45 : 0.9) + ',.2)' },
     ],
     big ? 520 : 310,
@@ -193,7 +193,8 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
   const bend = lane - (source.x + landing.x) / 2
   const frames = Array.from({ length: 26 }, (_, i) => {
     const t = i / 25
-    const u = Math.min(1, t / (payout && !docking ? 0.96 : 0.8))
+    const travel = Math.min(1, t / (payout && !docking ? 0.96 : 0.8))
+    const u = travel + 0.075 * Math.sin(Math.PI * travel)
     const arc = 4 * u * (1 - u)
     const bounce =
       i <= 20 || (payout && !docking) ? 0 : i < 24 ? [0, 0.9, 0.62, 0][i - 20] : i === 24 ? 0.24 : 0
@@ -203,7 +204,7 @@ function fly(node, source, landing, duration, delay, mode, index, baseSize, acce
       (source.angle || 0) * (1 - u) +
       (big && index % 5 === 0 ? 360 * sign * u : turn * arc) +
       sign * bounce * 5
-    const tilt = Math.sin(2 * Math.PI * u) * (big ? 47 : 29) + bounce * 12 * sign
+    const tilt = Math.sin(2 * Math.PI * u) * (big ? 40 + phase * 15 : 21 + phase * 9) + bounce * 12 * sign
     const endScale = docking ? Math.min(1.75, landing.size / baseSize) : 0.25
     const scale =
       (payout ? 1 + (endScale - 1) * u * u : 1 + (ratio - 1) * (1 - u)) + arc * (mode === 'all' ? 0.35 : 0.18)

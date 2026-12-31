@@ -1,3 +1,4 @@
+import { savedGame, emptyDB } from './db.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -26,7 +27,7 @@ const p = await b.newPage({
 })
 p.on('pageerror', (e) => errors.push(e.message))
 await p.goto((process.env.APP_URL || 'http://localhost:4173/') + '#table')
-await p.waitForSelector('.front')
+await p.waitForSelector('.shell')
 await p.addStyleTag({
   content: '*{animation:none!important;transition:none!important}',
 })
@@ -46,7 +47,9 @@ for (const [mode, game] of Object.entries({
   normal: base,
   deep: {
     ...base,
-    players: base.players.map((player, i) => (i === base.turn ? { ...player, stack: 40000 } : player)),
+    players: base.players.map((player, i) =>
+      i === base.turn ? { ...player, stack: 40000, buyIn: 40000 } : player,
+    ),
   },
   raise: move(base, { type: 'raise', amount: 2025 }),
   big: move(
@@ -62,6 +65,7 @@ for (const [mode, game] of Object.entries({
   ),
   full: base,
 })) {
+  await emptyDB(p)
   await p.evaluate(
     ({ game, mode }) => {
       localStorage.localTable = JSON.stringify({ game })

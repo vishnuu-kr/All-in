@@ -1,3 +1,4 @@
+import { savedGame, emptyDB } from './db.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium, devices, webkit } from 'playwright'
@@ -19,6 +20,7 @@ async function open(profile, standalone = false) {
   page.setDefaultTimeout(6500)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(url)
+  await page.getByRole('button', { name: /Quick play/ }).tap()
   await page.locator('.front').waitFor()
   await page.evaluate(() => document.fonts.ready)
   if (standalone) {
@@ -137,7 +139,7 @@ try {
   const btn = (name) => p.getByRole('button', { name, exact: true })
   const pot = () => p.locator('#pot strong').innerText()
   const settled = () => p.locator('.app[aria-busy="false"]').waitFor()
-  const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('localTable'))?.game)
+  const saved = () => savedGame(p)
   await btn('Add 500 chips').tap()
   assert.equal(await p.locator('.stepper input').inputValue(), '500')
   await btn('Clear bet').tap()
@@ -152,18 +154,18 @@ try {
   await push(call, 70)
   await p.waitForTimeout(510)
   await up()
-  assert.equal(await saved(), undefined)
+  assert.equal((await saved()).log.length, 3)
   await down(call)
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')))
   await p.waitForTimeout(510)
   await up()
-  assert.equal(await saved(), undefined)
+  assert.equal((await saved()).log.length, 3)
   if (touch) {
     await down(call)
     await send('touchStart', call, chip)
     await p.waitForTimeout(510)
     await up()
-    assert.equal(await saved(), undefined)
+    assert.equal((await saved()).log.length, 3)
     await down(chip)
     await push(chip, 135)
     await p.locator('[data-ready=true]').waitFor()
@@ -179,7 +181,7 @@ try {
     await p.locator('[data-ready=false]').waitFor()
     assert.match(await p.locator('.dragMessage').innerText(), /Release to cancel/)
     await up()
-    assert.equal(await saved(), undefined)
+    assert.equal((await saved()).log.length, 3)
     await p.locator('.carried').first().waitFor({ state: 'detached' })
   }
   await down(chip)
@@ -209,8 +211,10 @@ try {
   assert.equal(await p.locator('.flight,.carried,.magnet').count(), 0)
   await btn('Undo').tap()
   await down(call)
-  await p.locator('[data-motion=call]').waitFor()
+  await p.locator('[data-armed=true]').waitFor()
+  assert.equal((await saved()).price, 100)
   await up()
+  await p.locator('[data-motion=call]').waitFor()
   await p.evaluate(() => window.dispatchEvent(new Event('pagehide')))
   await settled()
   assert.equal(await pot(), '250')

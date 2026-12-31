@@ -155,7 +155,7 @@ function Pot({ t, open }) {
 }
 function Seat({ g, i, n, open, transition, draft }) {
   const p = g.players[i]
-  const { showDepth } = React.useContext(PlaySettings)
+  const { showDepth, handoff } = React.useContext(PlaySettings)
   const front = n === 0,
     role = position(g, i),
     win = g.wins.some((w) => w.i === i)
@@ -163,9 +163,13 @@ function Seat({ g, i, n, open, transition, draft }) {
   const stack = win && transition ? p.stack - g.wins.find((w) => w.i === i).amount : p.stack
   const due = acting ? Math.min(p.stack, g.price - p.bet) : 0
   const sizing = acting && wholeChips(draft) && +draft <= stack && +draft > 0
-  const decision = sizing ? fmt(p.bet + Number(draft)) : due ? fmt(due) : 'Free'
+  const decision = sizing ? fmt(Number(draft)) : due ? fmt(due) : 'Free'
   const status = p.out
-    ? 'Out'
+    ? p.left
+      ? 'Left'
+      : p.away
+        ? 'Away'
+        : 'Out'
     : p.fold
       ? 'Folded'
       : win
@@ -223,7 +227,7 @@ function Seat({ g, i, n, open, transition, draft }) {
         <span className="seat-copy" style={{ '--length': fmt(p.stack).length }}>
           <b>
             {p.name}
-            {acting ? '’s turn' : ''}
+            {acting && !handoff ? '’s turn' : ''}
           </b>
           <span>
             {front && <span className="stackLabel">Stack</span>}
@@ -236,7 +240,7 @@ function Seat({ g, i, n, open, transition, draft }) {
         </span>
         {front && acting && (
           <span className="decision" data-sizing={sizing} style={{ '--digits': decision.length }}>
-            <small>{sizing ? (p.bet ? 'Round total' : 'You pay') : due ? 'To call' : 'To check'}</small>
+            <small>{sizing ? 'You pay' : due ? 'To call' : 'To check'}</small>
             <strong>{decision}</strong>
           </span>
         )}
@@ -269,10 +273,17 @@ function Announcement({ tx }) {
   )
 }
 function Receipt({ g, open }) {
+  const avatars = React.useContext(ShowAvatars)
+  if (g.voided)
+    return (
+      <div className="receipt front">
+        <h2>Misdeal</h2>
+        <p>All chips returned</p>
+      </div>
+    )
   const w = g.wins[0],
     p = g.players[w.i],
     hand = g.showdown?.hands[w.i]
-  const avatars = React.useContext(ShowAvatars)
   if (g.wins.length > 1) {
     const awarded = fmt(sum(g.wins, 'amount'))
     return (
@@ -352,6 +363,16 @@ export function GameTable({ t, open }) {
   const amount = draft?.game === g ? draft.value : null
   return (
     <>
+      <span className="srOnly" role="status">
+        {!t.transition && g.phase === 'betting'
+          ? g.log.at(-1).text +
+            '. ' +
+            g.players[g.turn].name +
+            ' to act. ' +
+            fmt(options(g).call) +
+            ' to call.'
+          : ''}
+      </span>
       <Table t={t} open={open} draft={amount} />
       <Controls
         key={t.session + '-' + g.hand + '-' + g.log.length + '-' + g.turn}
@@ -407,7 +428,7 @@ function Table({ t, open, draft }) {
 function Finish({ t, open }) {
   const { game: g, canUndo, undo, act } = t
   const done = g.phase === 'done',
-    ready = g.players.filter((p) => p.stack > 0).length > 1
+    ready = !g.scheduled?.length && g.players.filter((p) => p.stack > 0 && !p.away && !p.left).length > 1
   const winner = done && g.wins.length === 1 ? g.players[g.wins[0].i] : null
   return (
     <section className={'controls end' + (done ? ' settled' : '')} inert={!!t.transition}>
@@ -441,7 +462,7 @@ function Finish({ t, open }) {
           className="primary"
           onClick={() => (done ? (ready ? act({ type: 'next' }) : open('players')) : open('result'))}
         >
-          {done ? (ready ? 'Next hand' : 'Rebuy') : 'Choose winners'}
+          {done ? (ready ? 'Next hand' : g.scheduled?.length ? 'Review seats' : 'Rebuy') : 'Choose winners'}
           <ChevronRight />
         </button>
       </div>
@@ -451,7 +472,8 @@ function Finish({ t, open }) {
 
 function Controls({ t, open, amount, setAmount }) {
   const { game: g, act, undo, canUndo } = t
-  const { guardAllIn } = React.useContext(PlaySettings)
+  const { guardAllIn: protect, twoTap } = React.useContext(PlaySettings)
+  const guardAllIn = protect || twoTap
   const [colors, setColors] = useState([])
   const [counts, setCounts] = useState({})
   const [draftSteps, setDraftSteps] = useState([])
@@ -480,7 +502,7 @@ function Controls({ t, open, amount, setAmount }) {
   // The first chip replaces the suggested minimum.
   const chipTotal = (i) => (editing && !suggested ? payment : 0) + g.chips[i]
   const actionName = (n) => (n === max ? 'All in' : verb)
-  const actionAmount = (n) => (actionName(n) === 'Raise' ? '+' : '') + fmt(n)
+  const actionAmount = (n) => fmt(n)
   const rack = useRack({
     busy: !!t.transition,
     allIn,
@@ -496,7 +518,9 @@ function Controls({ t, open, amount, setAmount }) {
               ? guardAllIn || chipTotal(i) > max
                 ? 'Release to preview all in'
                 : 'Release for all in'
-              : 'Release to pay ' + fmt(total)
+              : twoTap
+                ? 'Release to preview ' + fmt(total)
+                : 'Release to pay ' + fmt(total)
           : horizontal
             ? 'Push left or drag to pot'
             : 'Push up or drag to pot',
@@ -504,7 +528,7 @@ function Controls({ t, open, amount, setAmount }) {
     },
     drop(i, origins) {
       const total = Math.min(max, chipTotal(i))
-      if (total < min || chipTotal(i) > max || (guardAllIn && total === max)) {
+      if (twoTap || total < min || chipTotal(i) > max || (guardAllIn && total === max)) {
         addChip(null, i)
         return
       }
@@ -593,7 +617,10 @@ function Controls({ t, open, amount, setAmount }) {
                     'Pay ' + fmt(payment)
                   )}
                 </b>
-                <span className="leftover">{fmt(max - payment)} left</span>
+                <span className="leftover">
+                  {p.bet > 0 ? fmt(p.bet + payment) + ' total · ' : ''}
+                  {fmt(max - payment)} left
+                </span>
               </>
             ) : (
               <b>
@@ -644,7 +671,7 @@ function Controls({ t, open, amount, setAmount }) {
             title={guardAllIn ? 'Prepare an all-in bet' : 'Commit your entire stack immediately'}
             aria-description={
               guardAllIn
-                ? 'Prepare an all-in bet, then hold to confirm'
+                ? 'Prepare an all-in bet before confirmation'
                 : 'Immediately commits your entire stack'
             }
             onClick={() => allIn()}
@@ -732,11 +759,11 @@ function Controls({ t, open, amount, setAmount }) {
             className="primary"
             disabled={!valid}
             onCommit={submit}
-            label={totalVerb + ' ' + totalAmount}
+            label={totalVerb + (totalVerb === 'Raise' ? ' · pay ' : ' ') + totalAmount}
             amount={totalAmount}
           >
             <ChevronsUp />
-            {totalVerb}
+            {totalVerb === 'Raise' ? 'Raise · pay' : totalVerb}
           </Hold>
         </div>
       ) : (
@@ -758,7 +785,7 @@ function Controls({ t, open, amount, setAmount }) {
             <Hold
               className="primary"
               amount={actionAmount(min)}
-              label={actionName(min) + ' ' + actionAmount(min)}
+              label={actionName(min) + (actionName(min) === 'Raise' ? ' · pay ' : ' ') + actionAmount(min)}
               onTap={() => {
                 adjust(min, true)
                 sound('select')
@@ -766,7 +793,7 @@ function Controls({ t, open, amount, setAmount }) {
               onCommit={submit}
             >
               <ChevronsUp />
-              {actionName(min)}
+              {actionName(min) === 'Raise' ? 'Raise · pay' : actionName(min)}
             </Hold>
           )}
         </div>

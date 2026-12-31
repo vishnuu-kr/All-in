@@ -4,7 +4,7 @@ import { sound } from './sound'
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const buzz = (ms) => {
-  if (!reduced() && !document.querySelector('.app[data-haptics=false]')) navigator.vibrate?.(ms)
+  if (!reduced() && !document.querySelector('[data-haptics=false]')) navigator.vibrate?.(ms)
 }
 export const PlaySettings = React.createContext({ holdTime: 480 })
 
@@ -40,7 +40,12 @@ function outside(e, rect) {
 
 // Pointer and keyboard holds use one timer and one cancellation path.
 export function Hold({ children, label, className, disabled, onCommit, onTap, amount }) {
-  const { holdTime } = React.useContext(PlaySettings)
+  const confirm = useRef()
+  const [review, show] = React.useState(false)
+  React.useLayoutEffect(() => {
+    if (review) confirm.current?.showModal()
+  }, [review])
+  const { holdTime, twoTap } = React.useContext(PlaySettings)
   const ref = useRef()
   const pending = useRef()
   const hintTimer = useRef()
@@ -49,6 +54,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
     if (!gesture) return
     clearTimeout(gesture.timer)
     gesture.el.removeAttribute('data-holding')
+    delete gesture.el.dataset.armed
     pending.current = null
   }
   useInterrupt(cancel)
@@ -76,13 +82,16 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
         el.isConnected &&
         !el.disabled &&
         !el.closest('[inert]') &&
-        !document.querySelector('dialog[open]')
+        (!document.querySelector('dialog[open]') || el.closest('dialog[open]'))
       ) {
         buzz(14)
         onCommit()
       }
     }
-    gesture.timer = setTimeout(gesture.commit, holdTime)
+    gesture.timer = setTimeout(() => {
+      el.dataset.armed = 'true'
+      sound('armed')
+    }, holdTime)
   }
   function release(id, end) {
     const current = pending.current
@@ -105,63 +114,94 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
   const long = digits >= 5
   const stacked = digits >= 7
   return (
-    <button
-      ref={ref}
-      disabled={disabled}
-      className={'hold ' + className + (long ? ' long' : '') + (stacked ? ' stacked' : '')}
-      aria-label={label}
-      aria-description={'Hold for ' + holdTime / 1000 + ' seconds to confirm'}
-      style={{ '--hold': holdTime + 'ms', '--amount-digits': digits }}
-      onPointerDown={(e) => {
-        if (e.button !== 0 || !e.isPrimary) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        begin(e.pointerId, e.timeStamp)
-      }}
-      onPointerMove={(e) => {
-        const g = pending.current
-        if (!g || g.id !== e.pointerId) return
-        if (outside(e, g.rect)) cancel()
-      }}
-      onPointerUp={(e) => {
-        const g = pending.current
-        if (!g || g.id !== e.pointerId) return
-        if (outside(e, g.rect)) cancel()
-        else release(e.pointerId, e.timeStamp)
-      }}
-      onPointerCancel={(e) => {
-        if (pending.current?.id === e.pointerId) cancel()
-      }}
-      onLostPointerCapture={(e) => {
-        if (pending.current?.id === e.pointerId) cancel()
-      }}
-      onBlur={cancel}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') cancel()
-        if ([' ', 'Enter'].includes(e.key)) {
-          e.preventDefault()
-          if (!e.repeat) begin(e.key, e.timeStamp)
+    <>
+      <button
+        ref={ref}
+        disabled={disabled}
+        className={'hold ' + className + (long ? ' long' : '') + (stacked ? ' stacked' : '')}
+        aria-label={label}
+        aria-description={
+          twoTap ? 'Tap to review' : 'Hold for ' + holdTime / 1000 + ' seconds and release to confirm'
         }
-      }}
-      onKeyUp={(e) => {
-        if ([' ', 'Enter'].includes(e.key)) {
-          e.preventDefault()
-          release(e.key, e.timeStamp)
-        }
-      }}
-      onContextMenu={(e) => e.preventDefault()}
-      onClick={(e) => {
-        if (!e.detail && !e.nativeEvent.pointerType && !pending.current) onCommit()
-      }}
-    >
-      <span className="fill" aria-hidden="true" />
-      <span className="command">
-        {children}
-        {amount && <span className="amount">{amount}</span>}
-      </span>
-      <span className="holdHint" aria-hidden="true">
-        Hold to confirm
-      </span>
-    </button>
+        style={{ '--hold': holdTime + 'ms', '--amount-digits': digits }}
+        onPointerDown={(e) => {
+          if (twoTap || e.button !== 0 || !e.isPrimary) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          begin(e.pointerId, e.timeStamp)
+        }}
+        onPointerMove={(e) => {
+          const g = pending.current
+          if (!g || g.id !== e.pointerId) return
+          if (outside(e, g.rect)) cancel()
+        }}
+        onPointerUp={(e) => {
+          const g = pending.current
+          if (!g || g.id !== e.pointerId) return
+          if (outside(e, g.rect)) cancel()
+          else release(e.pointerId, e.timeStamp)
+        }}
+        onPointerCancel={(e) => {
+          if (pending.current?.id === e.pointerId) cancel()
+        }}
+        onLostPointerCapture={(e) => {
+          if (pending.current?.id === e.pointerId) cancel()
+        }}
+        onBlur={cancel}
+        onKeyDown={(e) => {
+          if (twoTap) return
+          if (e.key === 'Escape') cancel()
+          if ([' ', 'Enter'].includes(e.key)) {
+            e.preventDefault()
+            if (!e.repeat) begin(e.key, e.timeStamp)
+          }
+        }}
+        onKeyUp={(e) => {
+          if (twoTap) return
+          if ([' ', 'Enter'].includes(e.key)) {
+            e.preventDefault()
+            release(e.key, e.timeStamp)
+          }
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => {
+          if (twoTap || (!e.detail && !e.nativeEvent.pointerType && !pending.current)) {
+            if (onTap) onTap()
+            else show(true)
+          }
+        }}
+      >
+        <span className="fill" aria-hidden="true" />
+        <span className="command">
+          {children}
+          {amount && <span className="amount">{amount}</span>}
+        </span>
+        <span className="holdHint" aria-hidden="true">
+          Hold to confirm
+        </span>
+      </button>
+      {review && (
+        <dialog className="tapConfirm" onClose={() => show(false)} ref={confirm} aria-label="Confirm action">
+          <div className="sheet">
+            <h2>{label}</h2>
+            <div className="duoButtons">
+              <button className="secondary" onClick={() => confirm.current.close()}>
+                Cancel
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  confirm.current.close()
+                  buzz(14)
+                  onCommit()
+                }}
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </dialog>
+      )}
+    </>
   )
 }
 const middle = (el) => {
@@ -228,7 +268,8 @@ function putBack(g, released) {
   }
 }
 export function useRack({ preview, drop, add, allIn, busy }) {
-  const { guardAllIn } = React.useContext(PlaySettings)
+  const { guardAllIn: protect, twoTap } = React.useContext(PlaySettings)
+  const guardAllIn = protect || twoTap
   const current = useRef()
   const latest = useRef()
   latest.current = { preview, drop, add, allIn, busy }

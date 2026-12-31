@@ -154,9 +154,25 @@ function rim(delay, gain, ratio = 1) {
     osc.stop(t + decay + 0.008)
   }
 }
-export function sound(type) {
-  if (!audible) return
+let lastTap = -Infinity
+export function sound(type, preview = false) {
+  if (!audible || document.hidden) return
+  const quiet = document.querySelector('[data-quiet=true]')
+  if (!preview && quiet && ['press', 'lift', 'select', 'armed', 'remove', 'flip'].includes(type)) return
+  if (type.startsWith('chip')) {
+    const now = performance.now()
+    if (!preview && now - lastTap < 48) return
+    lastTap = now
+  }
   prime()
+  if (quiet && context) {
+    const choice = ['all', 'impact', 'win', 'rake', 'raiseLand', 'land', 'fold', 'check', 'deal'].includes(
+      type,
+    )
+    if (choice || preview || type.startsWith('chip'))
+      hit(type === 'fold' ? 2 : 0, 0, 0, 0.16, choice ? 0.86 : 1.18, choice ? 0.22 : 0.1)
+    return
+  }
   if (!context) {
     const player = new Audio(
       asset(files[['flip', 'fold'].includes(type) ? 2 : ['win', 'all', 'raise'].includes(type) ? 1 : 0]),
@@ -216,6 +232,7 @@ export function sound(type) {
       thud(0.037, 1.25, 0.19)
       break
     case 'call':
+      rim(0.038, 0.025, 1.14)
       tap(0, 1.07, 0.4)
       sweep(0.255, 0.076, 1470)
       thud(0.307, 1.13, 0.33)
@@ -231,7 +248,8 @@ export function sound(type) {
       thud(0.43, 0.72, 0.36)
       break
     case 'raiseLand':
-      scatter(5)
+      hit(0, 0.076, 0.04, 0.1, 1.25, 0.16, 0.35)
+      scatter(4)
       rim(0.015, 0.06, 0.91)
       impact(0.51)
       thud(0, 0.76, 0.36)
@@ -251,10 +269,12 @@ export function sound(type) {
       }
       rim(0.04, 0.043, 1.05)
       impact(0.62)
+      hit(0, 0.245, 0.012, 0.12, 1.2, 0.17, 0.18)
       thud(0.18, 0.76, 0.33)
       break
     case 'impact':
-      scatter(9, 0, 0.25)
+      scatter(9, 0, 0.22)
+      hit(1, 0.09, 0.15, 0.33, 0.82, 0.2, 0.32)
       rim(0.06, 0.065, 0.92)
       impact()
       hit(1, 0, 0.04, 0.51, 1.21, 0.55)

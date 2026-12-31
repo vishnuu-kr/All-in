@@ -29,6 +29,43 @@ function Line({ cards, highlight = [] }) {
   )
 }
 
+function Reason({ game, report, index }) {
+  const pot = game.pots[index],
+    ids = report.winners[index]
+  const rank = (n) => face(ranks[n - 2])
+  const top = report.hands[ids[0]]
+  const remainder = pot.amount % ids.length
+  const odd = potShares(game, pot, ids)
+    .slice(0, remainder)
+    .map((s) => game.players[s.i].name)
+  return (
+    <details className="reason">
+      <summary>Why this result?</summary>
+      {ids.length > 1 && <p>These players share the same best five-card rank. Suits do not break a tie.</p>}
+      {pot.eligible.length === 1 && <p>Only one eligible player contributed to this pot.</p>}
+      {!!odd.length && <p>Odd chips go to {odd.join(', ')} first, starting left of the dealer.</p>}
+      {pot.eligible
+        .filter((i) => !ids.includes(i))
+        .map((i) => {
+          const other = report.hands[i]
+          const pos = top.score.findIndex((value, j) => value !== other.score[j])
+          return (
+            <p key={i}>
+              Against {game.players[i].name} ·{' '}
+              {pos === 0
+                ? top.name + ' beats ' + other.name.toLowerCase()
+                : top.name +
+                  ' wins at the first different rank, ' +
+                  rank(top.score[pos]) +
+                  ' over ' +
+                  rank(other.score[pos])}
+              .
+            </p>
+          )
+        })}
+    </details>
+  )
+}
 export function CardReport({ game, report }) {
   return (
     <div className="cardReport">
@@ -47,13 +84,14 @@ export function CardReport({ game, report }) {
               <Line cards={report.hands[i].cards} highlight={report.hands[i].hole} />
             </div>
           ))}
+          <Reason game={game} report={report} index={j} />
         </section>
       ))}
       <div className="cardLabel">Community cards</div>
-      <Line cards={report.board} />
+      <Line cards={report.board} highlight={report.hands[report.winners[0][0]].cards} />
       {contenders(game.pots).map((i) => (
         <div className="compareHand" key={i}>
-          <Line cards={report.hands[i].hole} />
+          <Line cards={report.hands[i].hole} highlight={report.hands[i].cards} />
           <div>
             <strong>{game.players[i].name}</strong>
             <small>{report.hands[i].name}</small>
@@ -95,6 +133,16 @@ export function CardPicker({ t, hide }) {
           <Pencil size={15} /> Edit cards
         </button>
         <CardReport game={game} report={report} />
+        <button
+          className="secondary wide"
+          onClick={() => {
+            t.draftCards(Array(count).fill(null))
+            setCursor(0)
+            setReport(null)
+          }}
+        >
+          Clear private cards &amp; board
+        </button>
         <footer>
           <button
             className="primary"
@@ -354,15 +402,15 @@ export function Guide() {
             <strong>100 to call</strong>
           </div>
           <p>
-            Pass the device to the player shown. Hold an action until it fills. Release early or slide away to
-            cancel.
+            Pass the device to the player shown. Hold until the button fills, then release. Or enable Confirm
+            by tap in Settings. Release early or slide away to cancel.
           </p>
           {[
             ['Fold', 'Leave the hand. Your earlier bets stay in the pot.'],
             ['Check / Call', 'Check for free when matched, or call the amount shown.'],
             [
               'Bet / Raise',
-              'Buttons show what you pay now. Raise +200 includes the 100 call and a 100 raise. If you already put in 50 this round, your round total becomes 250.',
+              'Buttons show what you pay now. Raise · pay 200 includes the 100 call and a 100 raise. If you already put in 50 this round, your round total becomes 250.',
             ],
             [
               'Choose an amount',

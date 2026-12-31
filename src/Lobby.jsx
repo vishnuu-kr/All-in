@@ -1,3 +1,5 @@
+import { Replay, Status } from './Session'
+import { stakesFor } from './stakes'
 import React, { useState, useEffect } from 'react'
 import {
   ArrowRight,
@@ -54,6 +56,11 @@ export function usePrefs() {
       stored = JSON.parse(localStorage.getItem('allInOptions')) || {}
     } catch {}
     return {
+      handoff: false,
+      four: false,
+      twoTap: false,
+      quiet: false,
+      contrast: false,
       seats: false,
       awake: false,
       avatars: true,
@@ -110,7 +117,7 @@ function Setting({ title, checked, change, detail }) {
     </button>
   )
 }
-function Settings({ prefs, change, enabled, toggle, open, install }) {
+function Settings({ t, prefs, change, enabled, toggle, open, install }) {
   const [volume, setVolume] = useState(level)
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone
   const local = location.protocol === 'file:'
@@ -140,6 +147,13 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
   }
   return (
     <>
+      <Status t={t} />
+      <button className="pref surfaceBox" onClick={() => open('vault')}>
+        <span>
+          Games &amp; backups<small>Archives, restore, privacy and help</small>
+        </span>
+        <ChevronRight />
+      </button>
       <div className="roomLabel">Game setup</div>
       <div className="surfaceBox">
         {choices(
@@ -162,14 +176,26 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
           'Hold duration',
           'holdTime',
           [320, 480, 750],
-          ['Quick', 'Standard', 'Long'],
-          'Hold for ' + prefs.holdTime / 1000 + ' seconds to commit an action.',
+          ['0.32s', '0.48s', '0.75s'],
+          'Fill the button, then release. Slide away to cancel.',
         )}
+        <Setting
+          title="Confirm by tap"
+          checked={prefs.twoTap}
+          change={() => change('twoTap')}
+          detail="Tap an action and confirm without a timer. Swipes prepare a bet."
+        />
+        <button className="pref" onClick={() => open('practice')}>
+          <span>
+            Try the controls<small>Practice with play chips</small>
+          </span>
+          <ChevronRight />
+        </button>
         <Setting
           title="Protect all in"
           checked={prefs.guardAllIn}
           change={() => change('guardAllIn')}
-          detail="Taps and swipes prepare an all-in bet. Hold to commit it."
+          detail="Prepare an all-in before committing."
         />
       </div>
       <div className="roomLabel">Sound &amp; feedback</div>
@@ -199,6 +225,28 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
             <output>{volume}%</output>
           </label>
         )}
+        {enabled && (
+          <>
+            <Setting
+              title="Quiet table"
+              checked={prefs.quiet}
+              change={() => change('quiet')}
+              detail="Softer actions with fewer incidental clicks"
+            />
+            <div className="soundBoard">
+              {[
+                ['Chip', 'chip2'],
+                ['Call', 'land'],
+                ['Raise', 'raiseLand'],
+                ['Win', 'rake'],
+              ].map(([name, key]) => (
+                <button key={key} onClick={() => sound(key, true)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {navigator.vibrate && (
           <Setting
             title="Haptic feedback"
@@ -211,6 +259,18 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
       <div className="roomLabel">At the table</div>
       <div className="surfaceBox">
         <Setting
+          title="Four-color suits"
+          checked={prefs.four}
+          change={() => change('four')}
+          detail="Blue diamonds and green clubs with suit symbols"
+        />
+        <Setting
+          title="High contrast"
+          checked={prefs.contrast}
+          change={() => change('contrast')}
+          detail="Brighter text and stronger outlines"
+        />
+        <Setting
           title="Show avatars"
           checked={prefs.avatars}
           change={() => {
@@ -218,6 +278,12 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
             sound('select')
           }}
           detail="Player portraits at the table and in lists"
+        />
+        <Setting
+          title="Pass the phone"
+          checked={prefs.handoff}
+          change={() => change('handoff')}
+          detail="Emphasize the next player by name after each turn"
         />
         <Setting
           title="Show other seats"
@@ -259,10 +325,12 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
         <h3>{installed ? 'Installed on this device' : 'Add All In to your home screen'}</h3>
         <p>
           {installed
-            ? 'Your table is saved locally. Open the app once online to cache it for offline play.'
+            ? 'Check offline readiness above before disconnecting.'
             : local
               ? 'Open the hosted site to install. This file also works offline.'
-              : 'On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, choose Install app in your browser menu. Open it once online before playing offline.'}
+              : /iPhone|iPad/.test(navigator.userAgent)
+                ? 'In Safari, tap Share → Add to Home Screen → Open as Web App. Open once online.'
+                : 'Choose Install app or Add to Home Screen from your browser menu. Open once online.'}
         </p>
         {install && !installed && (
           <button className="secondary" onClick={install}>
@@ -280,26 +348,41 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
   )
 }
 
+function logText(rows) {
+  return rows.map((l) => '#' + l.hand + ' · ' + streets[l.street] + ' · ' + l.text).join('\n')
+}
 function exportLog(rows, hand) {
-  const txt = rows.map((l) => '#' + l.hand + ' · ' + streets[l.street] + ' · ' + l.text).join('\n')
+  const txt = logText(rows)
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }))
   a.download = hand ? 'all-in-hand-' + hand + '.txt' : 'all-in-hand-history.txt'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
-function Activity({ game }) {
+function Activity({ game, t }) {
   const [filter, setFilter] = useState('')
   const rows = game.log.filter((row) => !filter || row.hand === Number(filter))
+  const [limit, more] = useState(60)
   if (!filter) rows.reverse()
   return (
     <>
+      <details className="reviewHands">
+        <summary>Replay &amp; bookmarks</summary>
+        <Replay game={game} t={t} />
+      </details>
       <div className="activityTop">
-        <select aria-label="Filter by hand" value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <select
+          aria-label="Filter by hand"
+          value={filter}
+          onChange={(e) => {
+            more(60)
+            setFilter(e.target.value)
+          }}
+        >
           <option value="">All hands</option>
           {Array.from({ length: game.hand }, (_, i) => (
             <option key={i} value={game.hand - i}>
-              Hand #{game.hand - i}
+              Hand #{game.hand - i} {game.marked?.includes(game.hand - i) ? '★' : ''}
             </option>
           ))}
         </select>
@@ -308,8 +391,15 @@ function Activity({ game }) {
           {filter ? 'Export hand' : 'Export log'}
         </button>
       </div>
+      <p className="caption">
+        {filter ? 'In play order' : 'Latest first'} · Text exports omit private cards.
+      </p>
+      <details className="reviewHands">
+        <summary>Preview export</summary>
+        <pre className="exportPreview">{logText(filter ? rows : game.log)}</pre>
+      </details>
       <div className="surfaceBox timeline">
-        {rows.map((entry, i) => (
+        {rows.slice(0, limit).map((entry, i) => (
           <React.Fragment key={i}>
             {(entry.hand !== rows[i - 1]?.hand || entry.street !== rows[i - 1]?.street) && (
               <div className="roomLabel">
@@ -318,18 +408,31 @@ function Activity({ game }) {
             )}
             <div className="activityRow" data-win={entry.text.includes(' wins ')}>
               <span>{entry.text}</span>
+              {entry.at && (
+                <small>
+                  {new Date(entry.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                </small>
+              )}
             </div>
           </React.Fragment>
         ))}
       </div>
+      {limit < rows.length && (
+        <button className="secondary wide" onClick={() => more(limit + 60)}>
+          Show more actions
+        </button>
+      )}
     </>
   )
 }
 function Standings({ game }) {
-  const seats = game.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.stack - a.stack)
+  const [closed, set] = useState(false)
+  const seats = game.players
+    .map((p, i) => ({ ...p, i, stack: p.stack + (closed ? p.paid : 0) }))
+    .sort((a, b) => b.stack - a.stack)
   seats.forEach((p, i) => {
     p.rank = seats[i - 1]?.stack === p.stack ? seats[i - 1].rank : i + 1
-    p.net = p.stack + p.paid - p.buyIn
+    p.net = p.stack + (closed ? 0 : p.paid) + (p.withdrawn || 0) - p.buyIn
   })
   return (
     <>
@@ -346,6 +449,14 @@ function Standings({ game }) {
         ))}
       </div>
       <div className="roomLabel">Chip standings</div>
+      <div className="soundBoard splitOption">
+        <button aria-pressed={!closed} onClick={() => set(false)}>
+          Available
+        </button>
+        <button aria-pressed={closed} onClick={() => set(true)}>
+          After last hand
+        </button>
+      </div>
       <div className="surfaceBox scoreboard">
         {seats.map((p) => (
           <div className="rankRow" key={p.i}>
@@ -357,6 +468,7 @@ function Standings({ game }) {
                 <i style={{ width: (100 * p.stack) / Math.max(1, seats[0].stack) + '%' }} />
               </span>
               <small>
+                {p.left ? 'Left · ' + fmt(p.withdrawn) + ' chips · ' : p.away ? 'Sitting out · ' : ''}
                 {p.handsWon || 0} {p.handsWon === 1 ? 'hand' : 'hands'} won
               </small>
             </span>
@@ -372,8 +484,8 @@ function Standings({ game }) {
         ))}
       </div>
       <p>
-        Stacks exclude chips in the pot. Gain or loss counts completed hands only and excludes rebuys. Tied
-        winners each get a win.
+        {closed ? 'Stacks include each player’s current contribution.' : 'Stacks exclude chips in the pot.'}{' '}
+        Gain or loss counts completed hands only and excludes rebuys. Tied winners each get a win.
       </p>
     </>
   )
@@ -439,8 +551,18 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
                 {g.phase === 'done' ? 'Complete' : g.phase === 'showdown' ? 'Showdown' : streets[g.street]}
               </div>
             ) : (
-              <p>Deal your own cards and pass the phone to bet. Works offline.</p>
+              <p>Deal real cards and pass one phone to bet.</p>
             )}
+            <div className="launchMeta">
+              <span className={t.offline.ready ? 'lit' : ''}>
+                {t.offline.ready ? 'Ready offline' : 'Local play'}
+              </span>
+              {saved && g.turn >= 0
+                ? ' · ' + g.players[g.turn].name + ' to act'
+                : saved
+                  ? ' · Hand #' + g.hand
+                  : ' · No account needed'}
+            </div>
             <div className="startButtons">
               <button className="primary" onClick={saved ? play : () => open('setup')}>
                 {saved ? 'Resume game' : 'New game'}
@@ -454,7 +576,11 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
                   </>
                 ) : (
                   <>
-                    Quick play <span>· 6 players</span>
+                    Quick play{' '}
+                    <span>
+                      · 6 seats · {fmt(stakesFor(10000, prefs.depth).small)}/
+                      {fmt(stakesFor(10000, prefs.depth).big)}
+                    </span>
                   </>
                 )}
               </button>
@@ -474,8 +600,16 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
               </button>
             )}
           </div>
+          {page === 'activity' && (
+            <button className="pref surfaceBox" onClick={() => open('vault')}>
+              <span>
+                Games &amp; backups<small>Browse archives or restore a session</small>
+              </span>
+              <ChevronRight />
+            </button>
+          )}
           {page === 'settings' ? (
-            <Settings {...{ prefs, change, enabled, toggle, open, install }} />
+            <Settings {...{ t, prefs, change, enabled, toggle, open, install }} />
           ) : !saved ? (
             <section className="empty surfaceBox">
               {page === 'activity' ? <History /> : <Trophy />}
@@ -490,7 +624,7 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
               </button>
             </section>
           ) : page === 'activity' ? (
-            <Activity game={g} />
+            <Activity game={g} t={t} />
           ) : (
             <Standings game={g} />
           )}

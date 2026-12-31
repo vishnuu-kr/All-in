@@ -1,3 +1,4 @@
+import { savedGame, emptyDB } from './db.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
@@ -18,7 +19,7 @@ try {
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const input = page.getByLabel('You pay', { exact: true })
   const text = (selector) => page.locator(selector).innerText()
-  const saved = () => page.evaluate(() => JSON.parse(localStorage.localTable).game)
+  const saved = () => savedGame(page)
   const shot = (name) => page.screenshot({ path: '.qa/raise-' + engine.name() + '-' + name + '.png' })
   const start = (stack) =>
     createGame({
@@ -34,6 +35,7 @@ try {
     )
   await page.goto((process.env.APP_URL || 'http://localhost:4173/') + '#table')
   const load = async (game, guardAllIn = false) => {
+    await emptyDB(page)
     await page.evaluate(
       ({ game, guardAllIn }) => {
         localStorage.localTable = JSON.stringify({ game })
@@ -56,11 +58,11 @@ try {
   assert.ok(await btn('Call 105').isVisible())
   assert.match(await text('.betContext'), /195/)
   await shot('choice')
-  await btn('Raise +210').tap()
+  await btn('Raise · pay 210').tap()
   assert.equal(await input.inputValue(), '210')
-  assert.equal(await text('.decision strong'), '405')
+  assert.equal(await text('.decision strong'), '210')
   assert.match(await text('.betContext'), /Call 105 \+ raise 105/)
-  assert.equal(await text('.leftover'), '95 left')
+  assert.equal(await text('.leftover'), '405 total · 95 left')
   await shot('minimum')
   for (const [width, height] of [
     [320, 568],
@@ -83,15 +85,15 @@ try {
   assert.ok(await btn('Set minimum payment to 210').isEnabled())
   await shot('short')
   await btn('Add 10 chips').tap()
-  await btn('Raise +210').click({ delay: 550 })
+  await btn('Raise · pay 210').click({ delay: 550 })
   const g = await saved()
   assert.deepEqual([g.players[2].stack, g.price, g.increment, sum(g.players, 'paid')], [95, 405, 105, 1095])
   assert.equal(options(g).call, 210)
   await btn('Undo').tap()
-  await btn('Raise +210').click({ delay: 550 })
+  await btn('Raise · pay 210').click({ delay: 550 })
   assert.equal((await saved()).players[2].stack, 95)
   await load(replay(3000))
-  await btn('Raise +210').tap()
+  await btn('Raise · pay 210').tap()
   for (const [name, n] of [
     ['½ pot', 600],
     ['¾ pot', 847],
@@ -99,35 +101,35 @@ try {
   ]) {
     await btn(name).tap()
     assert.equal(await input.inputValue(), String(n))
-    assert.equal(await text('.decision strong'), (195 + n).toLocaleString('en-US'))
+    assert.equal(await text('.decision strong'), n.toLocaleString('en-US'))
   }
   await input.fill('200')
   const chip = await btn('Add 10 chips').boundingBox()
   await page.mouse.move(chip.x + 20, chip.y + 20)
   await page.mouse.down()
   await page.mouse.move(chip.x + 20, chip.y - 90, { steps: 5 })
-  assert.match(await text('.dragMessage'), /Raise \+210/i)
+  assert.match(await text('.dragMessage'), /Raise 210/i)
   await page.mouse.up()
   assert.equal((await saved()).price, 405)
   await load(replay(), true)
   await btn('All in').tap()
   assert.equal(await input.inputValue(), '305')
-  assert.equal(await text('.decision strong'), '500')
+  assert.equal(await text('.decision strong'), '305')
   await btn('All in 305').click({ delay: 550 })
   assert.equal((await saved()).players[2].stack, 0)
   // With no call due the big blind can check, or pay 5 to raise the round total to 10.
   await load([0, 0, 0].reduce((g) => move(g, { type: 'match' }), start(500)))
   assert.ok(await btn('Check').isVisible())
-  await btn('Raise +5').tap()
+  await btn('Raise · pay 5').tap()
   assert.equal(await input.inputValue(), '5')
-  assert.equal(await text('.decision strong'), '10')
-  await btn('Raise +5').click({ delay: 550 })
+  assert.equal(await text('.decision strong'), '5')
+  await btn('Raise · pay 5').click({ delay: 550 })
   assert.equal((await saved()).players[2].stack, 490)
   // When the player's last 155 can't make the normal minimum, the only raise is all in.
   await load(replay(350))
   await btn('All in 155').tap()
   assert.equal(await input.inputValue(), '155')
-  assert.equal(await text('.decision strong'), '350')
+  assert.equal(await text('.decision strong'), '155')
   assert.match(await text('.betContext'), /Call 105 \+ raise 50/)
   assert.deepEqual(errors, [])
   console.log('Payment, round total, short draft, chip taps, hold, undo, pot presets, push and all-in passed')

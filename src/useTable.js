@@ -1,6 +1,7 @@
+import { dbName, loadTable, writeState, snapshot, restore, validateGame, backup } from './vault'
 import { pileFor, addLayer, contribution, rackLayers } from './pile'
-import { useRef, useState } from 'react'
-import { createGame, move, options, sum, validateSettings } from './game'
+import { useRef, useState, useEffect } from 'react'
+import { createGame, move, options, sum } from './game'
 import { sound } from './sound'
 
 export const initial = {
@@ -14,86 +15,177 @@ export const initial = {
     avatar: [0, 3, 2, 1, 4, 5][i],
   })),
 }
-function restorable(g) {
-  try {
-    if (!g || !Array.isArray(g.players) || g.players.length < 2) return false
-    validateSettings(g)
-    const seat = (i) => Number.isInteger(i) && !!g.players[i]
-    const amount = (n) => Number.isSafeInteger(n) && n >= 0
-    if (![g.dealer, g.sb, g.bb].every(seat) || !amount(g.hand) || !amount(g.street) || g.street > 3)
-      return false
-    if (!g.players.every((p) => typeof p.name === 'string' && [p.stack, p.paid, p.bet].every(amount)))
-      return false
-    if (!Array.isArray(g.log) || !Array.isArray(g.wins) || !Array.isArray(g.pots)) return false
-    if (g.phase === 'betting') return seat(g.turn) && amount(g.price) && amount(g.increment)
-    if (
-      !g.pots.length ||
-      !g.pots.every((p) => amount(p.amount) && p.eligible.length && p.eligible.every(seat))
-    )
-      return false
-    return (
-      g.phase === 'showdown' ||
-      (g.phase === 'done' && g.wins.length > 0 && g.wins.every((w) => seat(w.i) && amount(w.amount)))
-    )
-  } catch {
-    return false
-  }
-}
-function load() {
-  try {
-    const raw = localStorage.getItem('localTable')
-    if (raw == null) return { game: createGame(initial) }
-    const { game, prev } = JSON.parse(raw)
-    if (restorable(game)) return { game, prev: restorable(prev) ? prev : null, saved: true }
-  } catch {}
-  return { game: createGame(initial), storageWarning: 'Couldn’t load the saved table' }
-}
 
 export function useTable(notify, hide, instant = false) {
-  const [{ game, prev, event, saved = false, storageWarning }, setTable] = useState(load)
-  const lastAction = useRef(null)
-  const locked = useRef(false)
+  const [record, setTable] = useState(() => ({ game: createGame(initial) }))
+  const { game, event, undo: past = [], redo: future = [], at, saved = false } = record
+  const [ready, setReady] = useState(false)
+  const [warning, warn] = useState('')
+  const [readOnly, block] = useState(false)
+  const revision = useRef(0),
+    queue = useRef(Promise.resolve()),
+    failed = useRef(false),
+    replacing = useRef(false)
+  const pending = useRef(null)
+  const owner = useRef(false),
+    release = useRef(null)
+  const session = useRef(0),
+    lastAction = useRef(null),
+    locked = useRef(false)
   const [transition, setTransition] = useState(null)
   function settle() {
     locked.current = false
     setTransition(null)
   }
-  const session = useRef(0)
-  function save(next, previous, effect) {
-    let warning
-    try {
-      localStorage.setItem('localTable', JSON.stringify({ game: next, prev: previous }))
-    } catch {
-      warning = 'Not saved · Keep this tab open'
-      notify('Storage unavailable. Keep this tab open to keep playing.')
+  function acquire(steal = false) {
+    const boot = async (lock) => {
+      if (!lock) {
+        block(true)
+        setReady(true)
+        return
+      }
+      owner.current = true
+      let unlock
+      const held = new Promise((resolve) => {
+        unlock = resolve
+      })
+      release.current = unlock
+      try {
+        const data = await loadTable()
+        revision.current = data?.revision || 0
+        setTable(data?.game ? { ...data, saved: true } : { game: createGame(initial) })
+        failed.current = false
+        block(false)
+        warn('')
+      } catch (e) {
+        failed.current = true
+        warn('Save unavailable · Keep this tab open')
+      }
+      setReady(true)
+      return held
     }
-    setTable({ game: next, prev: previous, event: effect, saved: true, storageWarning: warning })
+    if (!navigator.locks) return boot(true)
+    navigator.locks.request(dbName, steal ? { steal: true } : { ifAvailable: true }, boot).catch(() => {
+      owner.current = false
+      settle()
+      block(true)
+      setReady(true)
+    })
+  }
+  useEffect(() => {
+    acquire()
+    const resume = (e) => {
+      if (e.persisted) location.reload()
+    }
+    // WebKit can terminate an in-flight transaction on navigation. Write only
+    // when a committed action is still waiting for IndexedDB to acknowledge it.
+    const checkpoint = () => {
+      if (!owner.current || !pending.current || !navigator.locks) return
+      try {
+        localStorage.setItem(
+          dbName + ':pending',
+          JSON.stringify({ revision: revision.current, data: pending.current }),
+        )
+      } catch {}
+    }
+    const hidden = () => {
+      if (document.hidden) checkpoint()
+    }
+    const leave = (e) => {
+      if (e && !e.isTrusted) return
+      checkpoint()
+      release.current?.()
+    }
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', resume)
+    return () => {
+      leave()
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', resume)
+    }
+  }, [])
+  function persist(data, archive = false) {
+    const job = queue.current.then(async () => {
+      if (failed.current || !owner.current) return false
+      try {
+        revision.current = await writeState(revision.current, data, archive)
+        if (pending.current === data) pending.current = null
+        warn('')
+        return true
+      } catch (e) {
+        failed.current = true
+        warn('Not saved · Keep this tab open')
+        notify(e.message)
+        return false
+      }
+    })
+    queue.current = job
+    return job
+  }
+  function save(next, undo, redo, effect) {
+    const data = { game: next, undo, redo, at: Date.now() }
+    pending.current = data
+    setTable({ ...data, event: effect, saved: true })
+    persist(data)
+  }
+  async function replace(next) {
+    if (locked.current || replacing.current || !owner.current) return
+    replacing.current = true
+    try {
+      if (next) validateGame(next)
+      const data = { game: next, at: Date.now() }
+      const ok = await persist(data, saved)
+      if (!ok && (saved || !next)) {
+        notify('Could not archive. Your game is still open.')
+        return
+      }
+      pending.current = null
+      lastAction.current = null
+      session.current++
+      setTable(next ? { ...data, saved: true, event: { type: 'deal' } } : { game: createGame(initial) })
+      hide(!!next)
+      if (next) sound('deal')
+    } catch (e) {
+      notify(e.message)
+    } finally {
+      replacing.current = false
+    }
   }
   function start(config) {
-    if (locked.current) return
     try {
-      lastAction.current = null
-      const next = createGame(config)
-      session.current++
-      save(next, null, { type: 'deal' })
-      hide()
-      sound('deal')
+      return replace(createGame(config))
     } catch (e) {
       notify(e.message)
     }
   }
+  function retry() {
+    failed.current = false
+    if (!saved) {
+      location.reload()
+      return
+    }
+    return persist(pending.current ?? { game, undo: past, redo: future, at: Date.now() })
+  }
   function act(action) {
-    if (locked.current) return
+    if (locked.current || !owner.current || replacing.current) return
     try {
       const now = performance.now()
-      if (game.phase === 'betting' && lastAction.current && now - lastAction.current < 220) return
+      const betting = game.phase === 'betting' && ['match', 'raise', 'fold'].includes(action.type)
+      if (betting && lastAction.current && now - lastAction.current < 220) return
       const p = game.players[game.turn]
       const paid =
         action.type === 'raise' ? action.amount - p.bet : action.type === 'match' ? options(game).call : 0
       const next = move(game, action)
-      lastAction.current = game.phase === 'betting' ? now : null
+      if (action.type === 'void') {
+        save(next, [...past.slice(-24), snapshot(game)], [], { type: 'undo' })
+        sound('remove')
+        return
+      }
+      lastAction.current = betting ? now : null
       const type =
-        next.phase === 'done' && game.phase !== 'done'
+        !next.voided && next.phase === 'done' && game.phase !== 'done'
           ? 'win'
           : paid === p?.stack
             ? 'all'
@@ -147,28 +239,75 @@ export function useTable(notify, hide, instant = false) {
         } else setTransition(tx)
       }
       // Persist once on commitment. Presentation may finish later or the tab may close mid-flight.
-      save(next, game, effect)
+      if (future.length)
+        next.log.push({
+          hand: next.hand,
+          street: next.street,
+          text:
+            'Correction · replaced ' +
+            future
+              .map((f) => f.tail.map((l) => l.text).join(', '))
+              .reverse()
+              .join(' / ')
+              .slice(0, 400),
+          at: Date.now(),
+        })
+      save(next, [...past.slice(-24), snapshot(game)], [], effect)
       sound(cue)
     } catch (e) {
       notify(e.message)
     }
   }
+
   function draftCards(cards) {
-    if (locked.current || game.phase !== 'showdown') return
-    save({ ...game, draftCards: cards }, prev, event)
+    if (locked.current || game.phase !== 'showdown' || !owner.current) return
+    save({ ...game, draftCards: cards }, past, future, event)
   }
+  const prev = past.length ? restore(past.at(-1), game) : null
   function undo() {
-    if (!prev || locked.current) return
+    if (!prev || locked.current || !owner.current) return
     lastAction.current = null
-    save(prev, null, { type: 'undo' })
+    save(
+      prev,
+      past.slice(0, -1),
+      [...future, { body: snapshot(game).body, tail: game.log.slice(prev.log.length) }],
+      { type: 'undo' },
+    )
     sound('select')
+  }
+  function redo() {
+    if (!future.length || locked.current || !owner.current) return
+    const entry = future.at(-1)
+    save(
+      { ...entry.body, log: [...game.log, ...entry.tail] },
+      [...past, snapshot(game)],
+      future.slice(0, -1),
+      { type: 'undo' },
+    )
+    sound('select')
+  }
+  function bookmark(hand) {
+    const marked = game.marked || []
+    save(
+      { ...game, marked: marked.includes(hand) ? marked.filter((n) => n !== hand) : [...marked, hand] },
+      past,
+      future,
+      event,
+    )
   }
   const showing = transition && transition.type !== 'win' ? transition.before : game
   return {
     game: showing,
     instant,
     saved,
-    storageWarning,
+    ready,
+    at,
+    readOnly,
+    takeover: () => acquire(true),
+    storageWarning: warning,
+    backup: () => backup(game),
+    retry,
+    replace,
     settle,
     session: session.current,
     start,
@@ -176,6 +315,11 @@ export function useTable(notify, hide, instant = false) {
     act,
     undo,
     canUndo: !!prev,
+    prev,
+    redo,
+    nextLabel: future.at(-1)?.tail[0]?.text,
+    canRedo: !!future.length,
+    bookmark,
     event,
     transition,
   }
