@@ -379,7 +379,16 @@ canvas.carried {
   filter: none;
 }
 #root .app:is([data-motion='all'], [data-motion='win']) .stage::before {
-  box-shadow: none;
+  animation-name: chipLight;
+}
+@keyframes chipLight {
+  0%,
+  100% {
+    opacity: 0.05;
+  }
+  46% {
+    opacity: 0.93;
+  }
 }
 #root .app[data-motion] .board {
   filter: none;
@@ -387,4 +396,21 @@ canvas.carried {
 }
 #root .app[data-motion] .liveToken {
   filter: none;
+}
+/* On dense screens the chips already carry their own highlights. Avoid
+   recompositing the entire felt and each moving layer for another blur. */
+@media (min-resolution: 2dppx), (pointer: coarse) {
+  body:has(.chipScene) :is(.embers, .landingLight, .prizeShower, .wave) {
+    mix-blend-mode: normal;
+    box-shadow: none;
+  }
+  #root .app[data-motion]::before {
+    opacity: 0;
+  }
+  #root
+    .app:is([data-motion='all'], [data-motion='win'])
+    :is(.puck, .pool, .tableMirror, .cue b, .profile, .liveToken, .face, .potLabel, .chips button) {
+    filter: none !important;
+    box-shadow: none;
+  }
 }
