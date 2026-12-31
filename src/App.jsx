@@ -692,7 +692,9 @@ function App() {
         data-phase={g.phase}
         data-motion={t.transition?.type}
         aria-busy={!!t.transition}
+        style={{ '--hold': prefs.holdTime + 'ms' }}
         onPointerDownCapture={prime}
+        onTouchEndCapture={prime}
         onClickCapture={(e) => {
           if (t.transition && !e.target.closest('.speaker')) {
             e.stopPropagation()

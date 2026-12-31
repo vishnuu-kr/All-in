@@ -130,6 +130,7 @@ export function useTable(notify, hide, instant = false) {
           type,
           paid,
           settle,
+          interrupt: settle,
           origins: action.origins,
         }
         // The last fold has two beats, but is still just one undoable action.

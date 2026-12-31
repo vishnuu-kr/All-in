@@ -53,4 +53,6 @@ The home illustration and chips are original Blender models rendered with Cycles
 
 Run `node tests/audit.mjs` and `node tests/audit.mjs --webkit` for mobile validation, oversized chip previews, side pots, refunds, standings, saved sessions, and filtered exports.
 
+Run `node tests/iphone.mjs` for WebKit iPhone screen profiles, first-paint chip checks, simulated safe areas, taps and pointer gestures. Run `node tests/iphone.mjs --touch` for continuous touch, interruptions and multi-touch cancellation in Chrome. These checks use emulation.
+
 Run `node tests/preferences.mjs` for avatar-free play, draft controls, and quick turns. Run `node tests/lobby.mjs` for home, settings, history export, and offline navigation. The GitHub Pages site uses the root of the `gh-pages` branch. Publish the contents of `dist` and an empty `.nojekyll` there after building. Never publish a local session or an exported log.

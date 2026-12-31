@@ -32,22 +32,24 @@ const short = (n) =>
 // layers leave or land, including when a whole rack is lifted with a swipe.
 export function Chip({ i, value, count = 3 }) {
   const text = short(value)
+  const texture = rackArt(i)
   return (
     <span
       className={'token liveToken c' + i}
       data-height={count}
       data-color={i}
-      style={{ '--skin': 'url("' + rackArt(i) + '")', '--top': count - 1 }}
+      style={{ '--skin': 'url("' + texture + '")', '--top': count - 1 }}
     >
       {Array.from({ length: count }, (_, j) => (
-        <i
-          key={j}
-          className="clay"
-          style={{
-            '--level': j,
-            backgroundPosition: (((j * 3 + Math.floor(j / 3) + i * 2) % 4) * 100) / 3 + '% 0',
-          }}
-        />
+        <i key={j} className="clay" style={{ '--level': j }}>
+          <img
+            src={texture}
+            alt=""
+            draggable={false}
+            decoding="sync"
+            style={{ objectPosition: (((j * 3 + Math.floor(j / 3) + i * 2) % 4) * 100) / 3 + '% 0' }}
+          />
+        </i>
       ))}
       <b
         style={{

@@ -224,7 +224,11 @@
   bottom: calc(var(--level) * var(--pitch));
   width: 100%;
   aspect-ratio: 4 / 3;
-  background: var(--skin) no-repeat 0 0 / 400% 100%;
+}
+/* Show a quarter of the atlas through a decoded image on first paint. */
+.liveToken .clay img {
+  height: 100%;
+  object-fit: cover;
 }
 .liveToken .clay::after {
   content: '';
@@ -1124,6 +1128,19 @@
   background: radial-gradient(ellipse 115% 45% at top left, #272a36, transparent), #131419;
   color: var(--ivory);
   border: var(--rim);
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px));
+}
+#root dialog {
+  top: env(safe-area-inset-top);
+  bottom: env(safe-area-inset-bottom);
+}
+#root .activityTop select {
+  font-size: 16px;
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #root .lobby {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
 }
 #root .sheet footer {
   background: #131419;
@@ -1842,5 +1859,49 @@
     color: var(--ivory);
     font-size: clamp(20px, 5vw, 26px);
     letter-spacing: -0.04em;
+  }
+}
+
+/* Keep text selection and the iOS touch callout off the gesture surfaces. */
+.app :is(.chips button, .hold, .swipe),
+.app :is(.chips button, .hold, .swipe) * {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.app :is(.chips button, .hold, .swipe) > * {
+  pointer-events: none;
+}
+#root .app .actions .hold[data-holding] .fill {
+  box-shadow:
+    inset 0 4px 0 #fff8,
+    3px 0 12px #ffcf8666;
+}
+@media (orientation: portrait) and (max-width: 740px) {
+  #root .app .betTools :is(button, .swipe) {
+    height: min(44px, 92%);
+  }
+  #root .app .tray .side {
+    min-height: clamp(36px, 6.2dvh, 44px);
+  }
+  #root .app .tray .chips button {
+    width: min(18.8%, 9.5dvh);
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #root .app .tray .side {
+    min-width: 44px;
+    min-height: clamp(30px, 9dvh, 40px);
+  }
+  #root .app .controls > :is(.betTools, .swipe) {
+    height: clamp(37px, 12dvh, 48px);
+  }
+  #root .app .betTools :is(button, .swipe) {
+    height: calc(100% - 4px);
+    font-size: clamp(10px, 1.5vw, 13px);
+  }
+  #root .app .controls .actions > :is(.hold, .stepper) {
+    min-height: 44px;
   }
 }

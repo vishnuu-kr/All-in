@@ -164,7 +164,7 @@ function flash(point, delay, big) {
 
 // The rack and the pot use renders with matching camera angles. Sample one
 // parabolic toss, then two damped bounces. The final frame is the actual puck.
-function fly(node, source, landing, duration, delay, mode, index, accent = false) {
+function fly(node, source, landing, duration, delay, mode, index, baseSize, accent = false) {
   const payout = mode === 'win'
   const big = mode === 'all' || payout
   const docking = payout && landing.size
@@ -182,7 +182,6 @@ function fly(node, source, landing, duration, delay, mode, index, accent = false
     Math.min(innerWidth * 0.19, distance * 0.25) * (docking ? 0.68 : big ? 1 : mode === 'raise' ? 0.64 : 0.3)
   const turn = (big ? 132 : 68) * sign * (0.65 + phase)
   const stamp = node.style.transform
-  const baseSize = node.offsetWidth || 48
   const ratio = Math.min(1.85, (source.size || baseSize) / baseSize)
   const lane = Math.max(
     baseSize * 0.43,
@@ -266,6 +265,10 @@ function transfer(root, tx) {
     big = win || all
   const pile = root.querySelector('.pile')
   const chips = [...pile.querySelectorAll('.puck')]
+  // Capture the entire pile before starting any transforms. Interleaving
+  // measurements and animation writes forces layout for every chip on WebKit.
+  const chipSize = chips[0]?.offsetWidth || 48
+  const positions = new Map(chips.map((chip) => [chip, midpoint(chip)]))
   const center = midpoint(pile)
   const pot = root.querySelector('#pot strong')
   const animations = []
@@ -324,7 +327,7 @@ function transfer(root, tx) {
     let index = 0,
       limit = wins[0].amount
     order.forEach((chip, i) => {
-      const from = midpoint(chip)
+      const from = positions.get(chip)
       const fraction = i / Math.max(1, order.length - 1)
       while (index < wins.length - 1 && ((i + 0.5) * total) / order.length > limit)
         limit += wins[++index].amount
@@ -334,7 +337,7 @@ function transfer(root, tx) {
         ? col.point(Math.round(col.from + (col.to - col.from) * fraction))
         : { x: target.x + (Math.random() - 0.5) * 26, y: target.y + (Math.random() - 0.5) * 20 }
       const delay = intro + fraction * stagger
-      animations.push(fly(chip, from, dest, duration, delay, tx.type, i))
+      animations.push(fly(chip, from, dest, duration, delay, tx.type, i, chipSize))
     })
     rack.forEach((col, i) => {
       const node = col.node
@@ -395,7 +398,17 @@ function transfer(root, tx) {
         (origin && { ...origin, y: origin.y + lifted * origin.size * 0.0635 }) ||
         col?.point(col.from - lifted) ||
         seatOrigin
-      const animation = fly(chip, startPoint, midpoint(chip), duration, delay, tx.type, i, !real)
+      const animation = fly(
+        chip,
+        startPoint,
+        positions.get(chip) || center,
+        duration,
+        delay,
+        tx.type,
+        i,
+        chipSize,
+        !real,
+      )
       if (!real) animation.onfinish = () => chip.remove()
       if (!used.has(color) && rack[color]) {
         used.add(color)
@@ -426,10 +439,10 @@ function transfer(root, tx) {
     if (tx.type === 'raise') flash(center, end - 134, false)
     // Ripple the settled chips outward from the impact point without moving the flight targets.
     const settled = chips.slice(0, retained)
-    const contacts = settled.map(midpoint)
     settled.forEach((chip, i) => {
-      const dx = contacts[i].x - center.x,
-        dy = contacts[i].y - center.y
+      const contact = positions.get(chip)
+      const dx = contact.x - center.x,
+        dy = contact.y - center.y
       const delay = intro + duration * 0.8 + Math.min(80, Math.hypot(dx, dy) * 0.65)
       const lift = (all ? 5 : tx.type === 'raise' ? 2.3 : 1.2) * (1 + Number(chip.dataset.layer) * 0.05)
       animations.unshift(
@@ -530,6 +543,26 @@ function transfer(root, tx) {
 }
 export function useMotion(ref, event, game, transition) {
   const previous = useRef([])
+  useLayoutEffect(() => {
+    const rotation = matchMedia('(orientation: portrait)')
+    const interrupt = () => {
+      for (const el of document.querySelectorAll('.wave,.embers,.knock,.landingLight,.prizeShower,.carried'))
+        el.remove()
+      // The move is already saved. Don't replay an old flight in the new viewport.
+      transition?.interrupt()
+    }
+    const visibility = () => {
+      if (document.hidden) interrupt()
+    }
+    window.addEventListener('pagehide', interrupt)
+    rotation.addEventListener('change', interrupt)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      window.removeEventListener('pagehide', interrupt)
+      rotation.removeEventListener('change', interrupt)
+      document.removeEventListener('visibilitychange', visibility)
+    }
+  }, [transition])
   useLayoutEffect(() => {
     if (!transition) return
     try {

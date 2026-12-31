@@ -8,6 +8,36 @@ const buzz = (ms) => {
 }
 export const PlaySettings = React.createContext({ holdTime: 480 })
 
+// A second finger, app switch or rotation invalidates the original touch.
+// A Safari toolbar resize alone shouldn't interrupt a drag.
+function useInterrupt(cancel) {
+  useEffect(() => {
+    const rotation = matchMedia('(orientation: portrait)')
+    const stop = () => cancel()
+    const secondTouch = (e) => {
+      if (e.pointerType === 'touch' && !e.isPrimary) stop()
+    }
+    window.addEventListener('pointerdown', secondTouch, true)
+    window.addEventListener('blur', stop)
+    window.addEventListener('pagehide', stop)
+    document.addEventListener('visibilitychange', stop)
+    rotation.addEventListener('change', stop)
+    return () => {
+      stop()
+      window.removeEventListener('pointerdown', secondTouch, true)
+      window.removeEventListener('blur', stop)
+      window.removeEventListener('pagehide', stop)
+      document.removeEventListener('visibilitychange', stop)
+      rotation.removeEventListener('change', stop)
+    }
+  }, [])
+}
+
+function outside(e, rect) {
+  const { clientX: x, clientY: y } = e
+  return x < rect.left - 7 || x > rect.right + 7 || y < rect.top - 7 || y > rect.bottom + 7
+}
+
 // Pointer and keyboard holds use one timer and one cancellation path.
 export function Hold({ children, label, className, disabled, onCommit, onTap, amount }) {
   const { holdTime } = React.useContext(PlaySettings)
@@ -21,29 +51,28 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
     gesture.el.removeAttribute('data-holding')
     pending.current = null
   }
-  useEffect(() => {
-    window.addEventListener('blur', cancel)
-    document.addEventListener('visibilitychange', cancel)
-    return () => {
-      cancel()
-      clearTimeout(hintTimer.current)
-      window.removeEventListener('blur', cancel)
-      document.removeEventListener('visibilitychange', cancel)
-    }
-  }, [])
+  useInterrupt(cancel)
+  useEffect(() => () => clearTimeout(hintTimer.current), [])
   function begin(id, start) {
     const el = ref.current
-    if (disabled || pending.current || document.querySelector('[data-holding],.app[data-drag]')) return
+    if (
+      disabled ||
+      pending.current ||
+      document.querySelector('[data-holding],.app[data-pickup],.app[data-motion]')
+    )
+      return
+    const rect = el.getBoundingClientRect()
     clearTimeout(hintTimer.current)
     el.removeAttribute('data-hint')
     el.dataset.holding = 'true'
     sound('press')
-    const gesture = { el, id, rect: el.getBoundingClientRect(), start }
+    const gesture = { el, id, rect, start }
     pending.current = gesture
     gesture.commit = () => {
       if (pending.current !== gesture) return
       cancel()
       if (
+        !document.hidden &&
         el.isConnected &&
         !el.disabled &&
         !el.closest('[inert]') &&
@@ -91,13 +120,20 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
       onPointerMove={(e) => {
         const g = pending.current
         if (!g || g.id !== e.pointerId) return
-        const { left, right, top, bottom } = g.rect
-        if (e.clientX < left - 7 || e.clientX > right + 7 || e.clientY < top - 7 || e.clientY > bottom + 7)
-          cancel()
+        if (outside(e, g.rect)) cancel()
       }}
-      onPointerUp={(e) => release(e.pointerId, e.timeStamp)}
-      onPointerCancel={cancel}
-      onLostPointerCapture={cancel}
+      onPointerUp={(e) => {
+        const g = pending.current
+        if (!g || g.id !== e.pointerId) return
+        if (outside(e, g.rect)) cancel()
+        else release(e.pointerId, e.timeStamp)
+      }}
+      onPointerCancel={(e) => {
+        if (pending.current?.id === e.pointerId) cancel()
+      }}
+      onLostPointerCapture={(e) => {
+        if (pending.current?.id === e.pointerId) cancel()
+      }}
       onBlur={cancel}
       onKeyDown={(e) => {
         if (e.key === 'Escape') cancel()
@@ -114,7 +150,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
       }}
       onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => {
-        if (!e.detail && !pending.current) onCommit()
+        if (!e.detail && !e.nativeEvent.pointerType && !pending.current) onCommit()
       }}
     >
       <span className="fill" aria-hidden="true" />
@@ -134,8 +170,8 @@ const middle = (el) => {
 }
 // Use the same screen coordinates for the pickup, release and launch.
 function pickup(g) {
-  if (reduced() || g.app.dataset.instant === 'true') return
-  const tokens = [...g.app.querySelectorAll('.chips .token')]
+  const tokens = [...g.rack.querySelectorAll('.token')]
+  const fragment = document.createDocumentFragment()
   g.carried = tokens.flatMap((el, i) => {
     if (!g.all && g.i !== i) return []
     const box = el.getBoundingClientRect()
@@ -149,9 +185,10 @@ function pickup(g) {
     img.classList.add('carried')
     img.style.width = Math.round(size) + 'px'
     const source = middle(g.all ? el : el.querySelector('b'))
-    document.body.append(img)
+    fragment.append(img)
     return [{ img, source, size, i }]
   })
+  document.body.append(fragment)
 }
 function follow(g, dx, dy, progress) {
   if (!g.carried) return
@@ -173,7 +210,7 @@ function follow(g, dx, dy, progress) {
 }
 function putBack(g, released) {
   for (const { img, source } of g.carried || []) {
-    if (released || document.hidden || !img.animate) {
+    if (released || document.hidden || g.simple || !img.animate) {
       img.remove()
       continue
     }
@@ -200,21 +237,24 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     if (!g) return
     current.current = null
     clearTimeout(g.timer)
+    delete g.app.dataset.pickup
     delete g.app.dataset.drag
     delete g.app.dataset.ready
     delete g.el.dataset.push
-    g.app.style.removeProperty('--press')
+    g.rack.style.removeProperty('--press')
     g.halo?.remove()
     g.message?.remove()
-    const complete = commit && g.ready && !latest.current.busy
+    const allowed =
+      commit && !document.hidden && !latest.current.busy && !document.querySelector('dialog[open]')
+    const complete = allowed && g.ready
     putBack(g, complete)
     if (g.halo) {
       if (complete) {
         buzz(g.all ? 24 : 10)
         if (g.all) latest.current.allIn(g.origins)
         else latest.current.drop(g.i, g.origins)
-      } else sound('press')
-    } else if (commit && !g.repeating && !latest.current.busy) {
+      } else if (allowed) sound('press')
+    } else if (allowed && !g.repeating) {
       if (!g.all) latest.current.add(g.el, g.i)
       else if (!reduced())
         g.el.animate(
@@ -223,22 +263,13 @@ export function useRack({ preview, drop, add, allIn, busy }) {
         )
     }
   }
+  useInterrupt(end)
   useEffect(() => {
-    const cancel = () => end()
     const escape = (e) => {
-      if (e.key === 'Escape') cancel()
+      if (e.key === 'Escape') end()
     }
-    window.addEventListener('blur', cancel)
-    window.addEventListener('resize', cancel)
-    document.addEventListener('visibilitychange', cancel)
     window.addEventListener('keydown', escape)
-    return () => {
-      cancel()
-      window.removeEventListener('blur', cancel)
-      window.removeEventListener('resize', cancel)
-      document.removeEventListener('visibilitychange', cancel)
-      window.removeEventListener('keydown', escape)
-    }
+    return () => window.removeEventListener('keydown', escape)
   }, [])
   useEffect(() => {
     if (busy) end()
@@ -248,7 +279,12 @@ export function useRack({ preview, drop, add, allIn, busy }) {
       return
     const el = e.currentTarget
     const app = el.closest('.app')
+    el.setPointerCapture(e.pointerId)
+    app.dataset.pickup = 'true'
     const g = {
+      rack: app.querySelector('.chips'),
+      simple: reduced() || app.dataset.instant === 'true',
+      tolerance: e.pointerType === 'touch' ? 12 : 9,
       id: e.pointerId,
       el,
       i,
@@ -258,10 +294,9 @@ export function useRack({ preview, drop, add, allIn, busy }) {
       y: e.clientY,
     }
     current.current = g
-    el.setPointerCapture(e.pointerId)
     if (!g.all) {
       const tick = () => {
-        if (!el.isConnected || el.disabled || latest.current.busy) return
+        if (current.current !== g || !el.isConnected || el.disabled || latest.current.busy) return
         g.repeating = true
         latest.current.add(el, i)
         g.timer = setTimeout(tick, 150)
@@ -279,10 +314,10 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y
     if (!g.halo) {
-      if (Math.hypot(dx, dy) < 9) return
+      if (Math.hypot(dx, dy) < g.tolerance) return
       clearTimeout(g.timer)
       const pot = g.app.querySelector('#pot')
-      g.target = middle(pot)
+      g.target = middle(pot.querySelector('.pile') || pot)
       g.horizontal = matchMedia('(orientation:landscape) and (max-height:570px)').matches
       g.radius = g.horizontal
         ? Math.min(46, innerHeight * 0.096)
@@ -314,18 +349,30 @@ export function useRack({ preview, drop, add, allIn, busy }) {
     // A short, deliberate straight push works from any denomination. Diagonal
     // movement still requires reaching the pot. Reversing disarms either path.
     const travel = g.all ? threshold : Math.min(86, Math.max(58, threshold * 0.65))
+    // Disarm on a deliberate retreat even if the finger is still beyond the
+    // original threshold. Allow small tremors and require a new forward push.
+    g.peak = g.ready ? Math.max(g.peak, along) : along
+    if (g.ready && g.peak - along >= 22) g.retreat = along
+    if (g.retreat != null) {
+      g.retreat = Math.min(g.retreat, along)
+      if (along >= g.retreat + 22) {
+        g.retreat = null
+        g.peak = along
+      }
+    }
     const progress = Math.max(0, Math.min(1, along / travel))
     follow(g, dx, dy, progress)
-    const pushed = progress >= 1 && across < along * (g.all ? 0.95 : 0.55)
-    const ready = pushed || (!g.all && distance <= 1)
-    if (!reduced()) {
-      g.app.style.setProperty('--press', String(progress))
-      const directed = across < along * (g.all ? 0.95 : 0.55)
-      const armed = Math.max(directed ? progress : 0, g.all ? 0 : 2 - distance)
+    const directed = across < along * (g.all ? 0.95 : 0.55)
+    const pushed = progress >= 1 && directed
+    const ready = g.retreat == null && (pushed || (!g.all && distance <= 1))
+    if (g.all) g.rack.style.setProperty('--press', String(progress))
+    if (!g.simple) {
+      const armed = g.retreat != null ? 0 : Math.max(directed ? progress : 0, g.all ? 0 : 2 - distance)
       g.halo.style.setProperty('--travel', Math.min(1, Math.max(0, armed)) * 360 + 'deg')
     }
-    if (g.ready !== ready) {
+    if (g.ready !== ready || g.canceling !== (g.retreat != null)) {
       g.ready = ready
+      g.canceling = g.retreat != null
       g.app.dataset.ready = String(ready)
       if (ready) {
         sound('armed')
@@ -344,7 +391,7 @@ export function useRack({ preview, drop, add, allIn, busy }) {
           ]
         : latest.current.preview(g.i, ready, g.horizontal)
       g.message.firstChild.textContent = title
-      g.message.lastChild.textContent = subtitle
+      g.message.lastChild.textContent = g.retreat != null ? 'Release to cancel' : subtitle
     }
   }
   return (i) => ({
@@ -356,11 +403,15 @@ export function useRack({ preview, drop, add, allIn, busy }) {
         end(true)
       }
     },
-    onLostPointerCapture: () => end(),
-    onPointerCancel: () => end(),
+    onLostPointerCapture: (e) => {
+      if (e.pointerId === current.current?.id) end()
+    },
+    onPointerCancel: (e) => {
+      if (e.pointerId === current.current?.id) end()
+    },
     onContextMenu: (e) => e.preventDefault(),
     onClick: (e) => {
-      if (!e.detail && i !== null) add(e.currentTarget, i)
+      if (!e.detail && !e.nativeEvent.pointerType && i !== null) add(e.currentTarget, i)
     },
   })
 }

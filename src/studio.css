@@ -722,7 +722,7 @@
     box-shadow: 4px 0 16px -1px #fff8b4;
   }
   .app:has(.hold[data-holding]) .front .profile:after {
-    animation: windUp 0.48s cubic-bezier(0.32, 0, 0.83, 0.41) forwards;
+    animation: windUp var(--hold, 480ms) cubic-bezier(0.32, 0, 0.83, 0.41) forwards;
   }
   @keyframes windUp {
     from {
@@ -993,7 +993,12 @@
     animation: accentIn 0.3s ease-out;
   }
   .sheet {
-    animation: accentIn 0.19s var(--taste-ease);
+    animation: sheetIn 0.19s var(--taste-ease);
+  }
+  @keyframes sheetIn {
+    from {
+      transform: translateY(8px);
+    }
   }
   @keyframes accentIn {
     from {
