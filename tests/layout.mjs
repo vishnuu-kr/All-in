@@ -44,6 +44,10 @@ const base = createGame({
 })
 for (const [mode, game] of Object.entries({
   normal: base,
+  deep: {
+    ...base,
+    players: base.players.map((player, i) => (i === base.turn ? { ...player, stack: 40000 } : player)),
+  },
   raise: move(base, { type: 'raise', amount: 2025 }),
   big: move(
     createGame({
@@ -67,6 +71,7 @@ for (const [mode, game] of Object.entries({
   )
   await p.reload()
   await p.waitForSelector('.front')
+  if (mode === 'deep') assert.equal(await p.locator('.chips .clay').count(), 52)
   await p.evaluate(() => document.fonts.ready)
   await p.addStyleTag({
     content: '*{animation:none!important;transition:none!important}',
@@ -102,6 +107,8 @@ for (const [mode, game] of Object.entries({
       }
       for (const [a, b] of [
         ['.front .profile', '.side.all'],
+        ['.chips .c4 .clay:last-of-type', '.side.all'],
+        ['.chips .c0 .clay:last-of-type', '.side.undo'],
         ['.front .profile', '.chips'],
         ['.front .profile', '.potLabel'],
         ['.front .face', '.potLabel'],
@@ -126,4 +133,4 @@ for (const [mode, game] of Object.entries({
 }
 await b.close()
 assert.deepEqual(errors, [])
-console.log('Verified 12 layouts with blinds, raises, large values and full table')
+console.log('Verified 12 layouts with blinds, deep stacks, raises, large values and full table')

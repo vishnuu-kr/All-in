@@ -1,5 +1,22 @@
 // The painted pile is bounded for older phones. The game ledger always keeps exact integer balances.
 const capacity = 55
+// Five shortcuts, not a denomination inventory. The first buy-in fills 32
+// layers. Compress profits so a big winner's rack still fits on a phone.
+const rackOrder = [
+  0, 1, 2, 3, 4, 4, 1, 3, 2, 0, 4, 3, 1, 2, 0, 4, 1, 2, 3, 4, 1, 0, 3, 2, 4, 1, 0, 4, 2, 3, 1, 4, 0, 2, 3, 1,
+  4, 0, 3, 2, 1, 4, 0, 2, 3, 1, 0, 4, 2, 3, 1, 0,
+]
+export function rackLayers(player, balance = player.stack) {
+  const ratio = balance / (player.startingStack || player.buyIn || 10000)
+  const depth = ratio <= 1 ? 32 * ratio : 32 + Math.log2(ratio) * 12
+  const count = Math.min(rackOrder.length, Math.max(balance > 0 ? 5 : 0, Math.round(depth)))
+  return rackOrder.slice(0, count)
+}
+export function rackHeights(player, balance = player.stack) {
+  const heights = [0, 0, 0, 0, 0]
+  for (const color of rackLayers(player, balance)) heights[color]++
+  return heights
+}
 export function contribution(amount, values, selected = [], all = false) {
   const pieces = []
   for (const color of selected) {

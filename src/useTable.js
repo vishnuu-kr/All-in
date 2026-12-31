@@ -1,4 +1,4 @@
-import { pileFor, addLayer, contribution } from './pile'
+import { pileFor, addLayer, contribution, rackLayers } from './pile'
 import { useRef, useState } from 'react'
 import { createGame, move, options, sum } from './game'
 import { sound } from './sound'
@@ -76,7 +76,8 @@ export function useTable(notify, hide, instant = false) {
                 ? 'deal'
                 : action.type
       const pile = pileFor(game)
-      const arrivals = paid ? contribution(paid, game.chips, action.colors, type === 'all') : []
+      const arrivals =
+        type === 'all' ? rackLayers(p).reverse() : paid ? contribution(paid, game.chips, action.colors) : []
       if (next.phase === 'done') next.pile = []
       else if (next.hand === game.hand) {
         // If uncalled chips were returned, rebuild only the settled pot.

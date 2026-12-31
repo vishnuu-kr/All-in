@@ -223,6 +223,8 @@ export function sound(type) {
       break
     case 'raise':
       sweep(0.34, 0.13, 2230)
+      hit(0, 0.085, 0.178, 0.11, 1.14, 0.22, -0.48)
+      hit(0, 0.138, 0, 0.1, 0.95, 0.19, 0.42)
       tap(0, 0.91, 0.4)
       tap(0.045, 1.12, 0.24)
       hit(1, 0.28, 0.03, 0.44, 1.18, 0.52)
@@ -241,6 +243,15 @@ export function sound(type) {
       impact(0.25)
       thud(0, 0.9, 0.24)
       tap(0.045, 1.14, 0.19)
+      break
+    case 'rake':
+      // Sweep across the five incoming stacks, then settle onto felt.
+      for (let i = 0; i < 5; i++) {
+        hit(0, i * 0.043, i % 2 ? 0 : 0.178, 0.13, 1.18 - i * 0.075, 0.26, (i - 2) * 0.31)
+      }
+      rim(0.04, 0.043, 1.05)
+      impact(0.62)
+      thud(0.18, 0.76, 0.33)
       break
     case 'impact':
       scatter(9, 0, 0.25)

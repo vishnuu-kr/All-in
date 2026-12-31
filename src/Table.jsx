@@ -1,5 +1,5 @@
 import { Hold, useRack, PlaySettings } from './Gestures'
-import { pileFor, addLayer } from './pile'
+import { pileFor, addLayer, rackHeights } from './pile'
 import { Card } from './Cards'
 import { Board } from './Board'
 import React, { useRef, useState } from 'react'
@@ -17,7 +17,7 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { format as fmt, options, sum } from './game'
-import { art } from './art'
+import { potArt, rackArt } from './art'
 import { useMotion } from './motion'
 import { sound, asset } from './sound'
 
@@ -27,15 +27,30 @@ const short = (n) =>
     : n >= 1000 && n % 1000 === 0
       ? n / 1000 + 'K'
       : fmt(n)
+// The single-chip atlas has four real rim orientations. The base stays put as
+// layers leave or land, including when a whole rack is lifted with a swipe.
 export function Chip({ i, value, count = 3 }) {
   const text = short(value)
   return (
-    <span className={'token c' + i} style={{ '--mirror': 'url("' + art(i, count) + '")' }}>
-      <img draggable="false" alt="" src={art(i, count)} />
+    <span
+      className={'token liveToken c' + i}
+      data-height={count}
+      data-color={i}
+      style={{ '--skin': 'url("' + rackArt(i) + '")', '--top': count - 1 }}
+    >
+      {Array.from({ length: count }, (_, j) => (
+        <i
+          key={j}
+          className="clay"
+          style={{
+            '--level': j,
+            backgroundPosition: (((j * 3 + Math.floor(j / 3) + i * 2) % 4) * 100) / 3 + '% 0',
+          }}
+        />
+      ))}
       <b
         style={{
           fontSize: Math.min(24, 68 / text.length) + 'cqw',
-          top: '33.4cqw',
         }}
       >
         {text}
@@ -86,7 +101,7 @@ function Pot({ t, open }) {
                     key={n}
                     data-base={n}
                     alt=""
-                    src={art(i, 1, true)}
+                    src={potArt(i)}
                     style={{
                       left: (x + (max === 2 ? 0.25 : 0)) * 100 + 50 + '%',
                       top: 'calc(50% + var(--size) * (' + y + ' + var(--base) + .44))',
@@ -119,7 +134,7 @@ function Pot({ t, open }) {
                 }}
                 alt=""
                 draggable="false"
-                src={art(i, 1, true)}
+                src={potArt(i)}
               />
             )
           })}
@@ -379,8 +394,16 @@ function Finish({ t, open }) {
   const { game: g, canUndo, undo, act } = t
   const done = g.phase === 'done',
     ready = g.players.filter((p) => p.stack > 0).length > 1
+  const winner = done && g.wins.length === 1 ? g.players[g.wins[0].i] : null
   return (
     <section className={'controls end' + (done ? ' settled' : '')} inert={!!t.transition}>
+      {winner && (
+        <span className="awardRack" aria-hidden="true">
+          {rackHeights(winner).map((count, i) => (
+            <Chip key={i} value={g.chips[i]} i={i} count={count} />
+          ))}
+        </span>
+      )}
       {!done && (
         <>
           <div>
@@ -472,6 +495,7 @@ function Controls({ t, open, amount, setAmount }) {
     },
   })
   if (g.phase !== 'betting') return <Finish t={t} open={open} />
+  const heights = rackHeights(p)
   function adjust(n, suggestion = false) {
     setSuggested(suggestion)
     setDraftSteps([])
@@ -553,7 +577,7 @@ function Controls({ t, open, amount, setAmount }) {
           )}
         </div>
         {canRaise && (
-          <div className="chips">
+          <div className="chips" data-deep={heights.some((n) => n > 8) || undefined}>
             {g.chips.map((v, i) => (
               <button
                 key={v}
@@ -563,7 +587,7 @@ function Controls({ t, open, amount, setAmount }) {
                 {...rack(i)}
                 data-selected={!!counts[i] || undefined}
               >
-                <Chip i={i} value={v} count={[5, 7, 5, 6, 8][i]} />
+                <Chip i={i} value={v} count={heights[i]} />
                 {!!counts[i] && (
                   <span key={counts[i]} className="times">
                     ×{counts[i]}

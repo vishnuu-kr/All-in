@@ -133,7 +133,20 @@ else:
  light(3.2,-2.8,4,165,(1,.83,.69),1,5)
  light(-3.1,4.5,3.5,490,(1,.92,.77),2,2)
  light(-4,.3,.75,100,(.55,.71,1),.75,2.5)
- for group,angle in [('pot',26),('rack',42)]:
+ # Single clay chips at four rim orientations, for live stacks of arbitrary height.
+ layers='layers' in sys.argv
+ if layers:
+  os.makedirs('.qa/renders/layers',exist_ok=True)
+  a=radians(42)
+  camera.location=(0,-10*cos(a),H/2+10*sin(a))
+  aim(camera,(0,0,H/2))
+  for i in range(5):
+   item=chip(i,0,0,0,stamp=False)
+   for j,turn in enumerate([0,13,-9,21]):
+    item.rotation_euler.z=radians(9*i+turn)
+    render('layers/'+str(i)+'-'+str(j),256,192)
+   b.data.objects.remove(item,do_unlink=True)
+ for group,angle in ([] if layers else [('pot',26),('rack',42)]):
   for i in range(5):
    n=1 if group=='pot' else [5,7,5,6,8][i]
    a=radians(angle);mid=n*H*.5

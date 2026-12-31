@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { art } from './art'
+import { potArt } from './art'
 import { sound } from './sound'
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -143,15 +143,12 @@ function pickup(g) {
     const img = g.all ? el.cloneNode(true) : new Image()
     if (!g.all) {
       img.alt = ''
-      img.src = art(i, 1, true)
+      img.src = potArt(i)
     }
     img.setAttribute('aria-hidden', 'true')
     img.classList.add('carried')
     img.style.width = Math.round(size) + 'px'
-    const source = {
-      x: box.left + box.width * 0.5,
-      y: box.top + box.height * 0.36,
-    }
+    const source = middle(g.all ? el : el.querySelector('b'))
     document.body.append(img)
     return [{ img, source, size, i }]
   })
@@ -170,7 +167,8 @@ function follow(g, dx, dy, progress) {
     const y = clamp(source.y + (height + arc - source.y) * near, innerHeight, size)
     const angle = g.all ? (i - 2) * 6 : Math.max(-26, Math.min(26, dx * 0.25)) + progress * 12
     img.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle}deg)`
-    g.origins[i] = { x, y, size, angle }
+    const heightOffset = g.all ? (0.21 - (+img.dataset.height - 1) * 0.0635) * size : 0
+    g.origins[i] = { x, y: y + heightOffset, size, angle }
   }
 }
 function putBack(g, released) {

@@ -210,8 +210,101 @@
   letter-spacing: 0.16em;
   color: var(--gold);
 }
-#root .chips .token:before {
+/* The touch area is fixed. Only the top surface moves, 6.35% of
+   the diameter per chip at the rack camera's 42 degree elevation. */
+.liveToken {
+  --pitch: 6.35cqw;
+  aspect-ratio: 1 / 1.23;
+  pointer-events: none;
+  isolation: isolate;
+}
+.liveToken .clay {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--level) * var(--pitch));
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--skin) no-repeat 0 0 / 400% 100%;
+}
+.liveToken .clay::after {
+  content: '';
+  position: absolute;
+  inset: 1.5% 1% 2%;
+  border-radius: 50% / 46%;
+  background: linear-gradient(180deg, transparent 74%, #12060018 91%, #10060059 99%);
+}
+.liveToken b {
+  bottom: calc(41.4cqw + var(--top) * var(--pitch));
+  translate: -50% 50%;
+}
+#root .chips .liveToken::after {
+  top: auto;
+  bottom: calc(9cqw + var(--top) * var(--pitch));
+}
+#root .chips .liveToken::before,
+.awardRack .liveToken::before {
+  content: '';
+  position: absolute;
+  inset: 99% 0 auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: var(--skin) no-repeat 0 0 / 400% 100%;
+  transform: scaleY(-0.52);
+  transform-origin: center 34%;
+  mask-image: linear-gradient(transparent 45%, #000);
   opacity: 0.34;
+  filter: blur(1.2px);
+}
+.previewRack .liveToken {
+  aspect-ratio: 1 / 0.9;
+}
+.liveToken[data-height='0'] {
+  visibility: hidden;
+}
+#root .app[data-drag='stack'] .chips .liveToken {
+  opacity: calc(1 - var(--press, 0));
+}
+#root .chipEditor .liveToken {
+  float: none;
+}
+#root .app .awardRack {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  width: min(79vw, 36dvh, 365px);
+  margin: 0 auto min(3.3dvh, 28px);
+}
+.awardRack::before {
+  content: '';
+  position: absolute;
+  inset: -45% -22% -45%;
+  background: radial-gradient(ellipse 48% 47% at 50% 67%, #fc9c284f, #ad4f1226 57%, transparent);
+  pointer-events: none;
+}
+.awardRack .liveToken {
+  width: 19%;
+  filter: drop-shadow(0 4px 4px #0009);
+}
+#root .app[data-motion='all'] .chips button {
+  opacity: 1;
+}
+#root .app[data-motion='all'] .chips button::before,
+#root .app[data-motion='all'] .chips button::after,
+#root .app[data-motion='all'] .times {
+  opacity: 0;
+}
+#root .app[data-motion='win'] .awardRack {
+  pointer-events: none;
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #root .app .awardRack {
+    width: min(37vw, 54dvh);
+  }
+  #root .app[data-motion='win'] .controls.end {
+    align-self: end;
+  }
 }
 #root .tray {
   margin-bottom: 0;
@@ -665,6 +758,9 @@
   #root .app .tray {
     grid-template-columns: auto 1fr auto;
     gap: 0;
+  }
+  #root .app .tray .chips[data-deep] {
+    padding-top: min(2.5vw, 4.8dvh);
   }
   #root .app .side {
     font-size: 11px;
@@ -1433,9 +1529,6 @@
   #root .app[data-instant='false'] .controls:not(.editing) .chips button {
     animation: seatChips 0.27s ease-out backwards;
   }
-  #root .app[data-motion='all'][data-instant='false'] .controls .chips button {
-    animation: clearRack 0.5s 0.19s both;
-  }
   #root .app[data-instant='false'] .controls .chips button:nth-child(2) {
     animation-delay: 0.025s;
   }
@@ -1467,12 +1560,6 @@
       box-shadow:
         inset 0 0 80px #f3a73330,
         0 0 19px #eba84933;
-    }
-  }
-  @keyframes clearRack {
-    to {
-      opacity: 0.08;
-      filter: brightness(0.4);
     }
   }
   @keyframes seatChips {
@@ -1548,6 +1635,10 @@
   }
   #root .app .tray .chips {
     padding-top: 2px;
+  }
+  /* Keep the tallest rims clear of Undo and All in until the turn ends. */
+  #root .app .tray .chips[data-deep] {
+    padding-top: min(4.5vw, 2.45dvh);
   }
   #root .app .tray .chips button {
     width: min(18.8%, 8.6dvh);

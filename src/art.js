@@ -1,6 +1,9 @@
 import { asset } from './sound'
 
-// Transparent Cycles renders are shared by the rack, drag proxies, pot and payouts.
-export function art(color, count, flying = false) {
-  return asset('/' + (flying ? 'pot' : 'rack') + color + '.webp')
+export function potArt(color) {
+  return asset('/pot' + color + '.webp')
+}
+
+export function rackArt(color) {
+  return asset('/rack-layer' + color + '.webp')
 }

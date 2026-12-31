@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contribution, addLayer, pileFor } from '../src/pile.js'
+import { contribution, addLayer, pileFor, rackLayers, rackHeights } from '../src/pile.js'
 import { createGame, move } from '../src/game.js'
 
 const chips = [5, 25, 100, 500, 1000]
@@ -15,6 +15,31 @@ const game = () =>
     ],
   })
 
+test('Each rack scales to its own starting stack, including rebuys and older saves', () => {
+  const player = { startingStack: 1000, stack: 500, buyIn: 2000 }
+  assert.equal(rackLayers(player).length, 16)
+  assert.equal(rackLayers({ ...player, startingStack: 500 }).length, 32)
+  assert.equal(rackLayers({ buyIn: 1000, stack: 500 }).length, 16)
+  assert.equal(rackLayers({ stack: 10000 }).length, 32)
+  assert.deepEqual(rackHeights(player, 0), [0, 0, 0, 0, 0])
+  assert.deepEqual(rackHeights(player, 1), [1, 1, 1, 1, 1])
+  assert.equal(rackLayers(player, 2000).length, 44)
+  assert.equal(rackLayers(player, 1e9).length, 52)
+})
+
+test('Growing a stack never shrinks a column and the entire rack fits in a crowded pot', () => {
+  const player = { startingStack: 100 }
+  let previous = rackHeights(player, 0)
+  for (let n = 1; n <= 400; n++) {
+    const next = rackHeights(player, n)
+    assert.ok(next.every((height, i) => height >= previous[i] && height <= 12))
+    const arrivals = rackLayers(player, n).reverse()
+    const pile = addLayer(Array(55).fill(0), arrivals)
+    assert.equal(pile.length, 55)
+    assert.deepEqual(pile.slice(-arrivals.length), arrivals)
+    previous = next
+  }
+})
 test('Existing hands restore the blinds, then retain the tapped colors across reloads', () => {
   const g = game()
   const blinds = pileFor(g)

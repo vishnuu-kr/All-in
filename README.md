@@ -22,6 +22,8 @@ The table follows the active player. Phones focus on the acting player. Tap the 
 
 Game history, the betting round, the pile, balances and the last undo are saved in this browser’s local storage when available. Clearing site data, changing browsers or moving the standalone file can lose access to that save. Keep the file at the same path. The standalone file and installed PWA each have their own save.
 
+Each player's rack scales with their balance. A full starting stack shows 32 chips, half shows 16, and a double-up shows 44. The display keeps one chip per betting shortcut while you have chips left and tops out at 52 for large stacks. The number beside your name is your exact balance. An all-in moves every visible chip to the pot. A single winner's rack refills as the payout lands.
+
 ## Table preferences
 
 - **Starting depth** targets 50, 100 (default) or 200 big blinds for a new game. The blinds round to whole-chip levels, with a minimum of 1 / 2. The setup preview shows the actual depth. **Show stack depth** also shows big blinds during play.
