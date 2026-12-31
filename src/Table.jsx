@@ -1,4 +1,4 @@
-import { Hold, useRack } from './Gestures'
+import { Hold, useRack, PlaySettings } from './Gestures'
 import { pileFor, addLayer } from './pile'
 import { Card } from './Cards'
 import { Board } from './Board'
@@ -63,7 +63,7 @@ const order = [0, 1, 2, 0, 3, 4, 0, 1, 2, 0, 3, 4]
 function Pot({ t, open }) {
   const { game: g, transition } = t
   const paying = transition?.type === 'win'
-  const total = paying ? sum(transition.before.players, 'paid') : sum(g.players, 'paid')
+  const total = paying ? sum(g.wins, 'amount') : sum(g.players, 'paid')
   const pile = transition ? addLayer(transition.pile, transition.arrivals) : pileFor(g)
   const max = pile.length
   const heights = [0, 0, 0, 0, 0]
@@ -137,11 +137,12 @@ function Pot({ t, open }) {
 }
 function Seat({ g, i, n, open, transition, draft }) {
   const p = g.players[i]
+  const { showDepth } = React.useContext(PlaySettings)
   const front = n === 0,
     role = position(g, i),
     win = g.wins.some((w) => w.i === i)
   const acting = g.turn === i
-  const stack = win && transition ? transition.before.players[i].stack : p.stack
+  const stack = win && transition ? p.stack - g.wins.find((w) => w.i === i).amount : p.stack
   const due = acting ? Math.min(p.stack, g.price - p.bet) : 0
   const sizing = acting && draft != null
   const decision = sizing ? fmt(+draft) : due ? fmt(due) : 'Free'
@@ -193,6 +194,9 @@ function Seat({ g, i, n, open, transition, draft }) {
             {front && <span className="stackLabel">Stack</span>}
             <span className="balance">{fmt(stack)}</span>
           </span>
+          {front && acting && showDepth && (
+            <small className="bbDepth">{fmt(Math.round((stack / g.big) * 10) / 10)} BB</small>
+          )}
           {front && !acting && status && <span className="status">{status}</span>}
         </span>
         {front && acting && (
@@ -410,6 +414,7 @@ function Finish({ t, open }) {
 
 function Controls({ t, open, amount, setAmount }) {
   const { game: g, act, undo, canUndo } = t
+  const { guardAllIn } = React.useContext(PlaySettings)
   const [colors, setColors] = useState([])
   const [counts, setCounts] = useState({})
   const [draftSteps, setDraftSteps] = useState([])
@@ -420,7 +425,11 @@ function Controls({ t, open, amount, setAmount }) {
   const editing = amount !== null
   const valid = Number.isSafeInteger(+amount) && +amount >= min && +amount <= max
   const allIn = (origins) => {
-    if (canRaise) act({ type: 'raise', amount: max, origins })
+    if (!canRaise) return
+    if (guardAllIn) {
+      adjust(max)
+      sound('select')
+    } else act({ type: 'raise', amount: max, origins })
   }
   // The displayed minimum is a suggestion. Only chips and deliberate edits count toward a total.
   const chipTotal = (i) => (editing && !suggested ? +amount : 0) + g.chips[i]
@@ -438,7 +447,9 @@ function Controls({ t, open, amount, setAmount }) {
           ? total < min
             ? 'Add to draft · Min ' + fmt(min)
             : total === max
-              ? 'Release for all in'
+              ? guardAllIn
+                ? 'Release to prepare'
+                : 'Release for all in'
               : 'Release to bet'
           : horizontal
             ? 'Push left or drag to pot'
@@ -447,6 +458,7 @@ function Controls({ t, open, amount, setAmount }) {
     },
     drop(i, origins) {
       const total = target(i)
+      if (guardAllIn && total === max) return allIn()
       if (total < min) {
         addChip(null, i)
         return
@@ -565,8 +577,12 @@ function Controls({ t, open, amount, setAmount }) {
           <button
             className="side all"
             aria-label="All in"
-            title="Commit your entire stack immediately"
-            aria-description="Immediately commits your entire stack"
+            title={guardAllIn ? 'Prepare an all-in bet' : 'Commit your entire stack immediately'}
+            aria-description={
+              guardAllIn
+                ? 'Prepare an all-in bet, then hold to confirm'
+                : 'Immediately commits your entire stack'
+            }
             onClick={() => allIn()}
           >
             <Zap fill="currentColor" />
@@ -612,7 +628,7 @@ function Controls({ t, open, amount, setAmount }) {
           <ChevronsUp size={16} />
           <span>
             <span className="up">Swipe up</span>
-            <span className="left">Swipe left</span> for all in
+            <span className="left">Swipe left</span> {guardAllIn ? 'to prepare all in' : 'for all in'}
           </span>
           <i />
         </div>

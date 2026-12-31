@@ -88,12 +88,12 @@ function tableAction(root, tx) {
     animations.push(
       cards.animate(
         [
-          { translate: '0 0' },
-          { translate: '0 4px', offset: 0.13 },
-          { translate: '0 -2px', offset: 0.32 },
-          { translate: '0 6px', offset: 0.46 },
-          { translate: '0 -1px', offset: 0.69 },
-          { translate: '0 0' },
+          { transform: 'translateY(0)' },
+          { transform: 'translateY(4px)', offset: 0.13 },
+          { transform: 'translateY(-2px)', offset: 0.32 },
+          { transform: 'translateY(6px)', offset: 0.46 },
+          { transform: 'translateY(-1px)', offset: 0.69 },
+          { transform: 'translateY(0)' },
         ],
         { duration: 435 },
       ),
@@ -225,7 +225,7 @@ function transfer(root, tx) {
   const pot = root.querySelector('#pot strong')
   const animations = []
   const actor = root.querySelector('.front')
-  const start = sum(tx.before.players, 'paid')
+  const start = win ? sum(tx.after.wins, 'amount') : sum(tx.before.players, 'paid')
   const targets = []
   const counters = []
   const extras = []
@@ -261,7 +261,8 @@ function transfer(root, tx) {
       const point = midpoint(dest)
       targets.push(point)
       const balance = seat?.querySelector('.balance')
-      if (balance) counters.push([balance, tx.before.players[w.i].stack, tx.after.players[w.i].stack])
+      if (balance)
+        counters.push([balance, tx.after.players[w.i].stack - w.amount, tx.after.players[w.i].stack])
       if (!seen.has(dest)) impact(point, true, intro + duration * 0.85 + stagger * 0.48, true)
       seen.add(dest)
     }
@@ -402,7 +403,8 @@ function transfer(root, tx) {
   frame = requestAnimationFrame(tick)
   const hit = setTimeout(
     () => {
-      if (big && !document.hidden) navigator.vibrate?.(win ? [22, 40, 12] : 22)
+      if (big && !document.hidden && !root.closest('[data-haptics=false]'))
+        navigator.vibrate?.(win ? [22, 40, 12] : 22)
       sound(big ? 'impact' : tx.type === 'raise' ? 'raiseLand' : 'land')
       const node = win ? actor.querySelector('.profile') : pot
       node.animate(

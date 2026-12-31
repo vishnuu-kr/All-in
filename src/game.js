@@ -34,7 +34,7 @@ export function validateSettings({ small, big, chips }) {
     'Enter five different positive chip values.',
   )
 }
-export function createGame({ players, small, big, dealer = 0, chips }) {
+export function createGame({ players, small, big, dealer = 0, chips, startingStack }) {
   validateSettings({ small, big, chips })
   requireThat(
     players.length >= 2 && players.every((p) => validAmount(p.stack)),
@@ -53,12 +53,14 @@ export function createGame({ players, small, big, dealer = 0, chips }) {
     players: players.map(({ name, stack, avatar }, i) => ({
       name: name.trim(),
       stack,
+      startingStack: stack,
       buyIn: stack,
       handsWon: 0,
       avatar: Number.isInteger(avatar) ? avatar : i,
     })),
     small,
     big,
+    startingStack: validAmount(startingStack) ? startingStack : players[0].stack,
     chips: [...chips].sort((a, b) => a - b),
     dealer,
     hand: 0,
@@ -70,8 +72,11 @@ function deal(g) {
   const count = ps.filter(funded).length
   requireThat(count >= 2, 'Rebuy for at least two players.')
   if (g.hand) {
-    g.dealer = next(ps, g.dealer, funded)
-    if (count === 2 && funded(ps[g.bb])) g.dealer = g.bb
+    // Keep the big blind moving one funded seat at a time across busts and rebuys.
+    // This home game keeps both blinds live, with the button on a participating seat.
+    const bb = next(ps, g.bb, funded)
+    const seats = ps.flatMap((p, i) => (funded(p) ? [i] : []))
+    g.dealer = seats[(seats.indexOf(bb) + count - (count === 2 ? 1 : 2)) % count]
   }
   g.hand++
   g.street = 0
@@ -223,6 +228,7 @@ export function move(state, action) {
     if (type === 'next') return deal(g)
     requireThat(type === 'rebuy' && validAmount(amount) && Number.isInteger(action.i) && ps[action.i])
     ps[action.i].stack += amount
+    ps[action.i].out = false
     if (ps[action.i].buyIn != null) ps[action.i].buyIn += amount
     log(g, ps[action.i].name + ' adds ' + format(amount))
     return g

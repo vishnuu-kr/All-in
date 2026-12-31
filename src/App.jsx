@@ -20,7 +20,9 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { format as fmt, streets, validAmount } from './game'
+import { stakesFor, suggestChips } from './stakes'
 import { GameTable, Chip, Face, position, ShowAvatars } from './Table'
+import { PlaySettings } from './Gestures'
 import { initial, useTable } from './useTable'
 import { asset, audible, setAudio, prime, sound } from './sound'
 import './tokens.css'
@@ -44,30 +46,60 @@ function NumberField({ value, onChange, ...attrs }) {
   )
 }
 function Setup({ t, prefs, change }) {
-  const [stack, setStack] = useState(10000)
-  const [small, setSmall] = useState(t.game?.small || 50)
-  const [big, setBig] = useState(t.game?.big || 100)
-  const [chips, setChips] = useState(t.game?.chips || initial.chips)
-  const [players, setPlayers] = useState(
-    (t.game?.players || initial.players).map((p) => ({ ...p, stack: 10000 })),
+  const [stack, setStack] = useState(t.game.startingStack || 10000)
+  const [blinds, setBlinds] = useState(null)
+  const [customChips, setCustomChips] = useState(null)
+  const suggested = stakesFor(+stack, prefs.depth)
+  const { small, big } = blinds || suggested
+  const automaticChips = blinds ? suggestChips(+small, +big) : suggested.chips
+  const chips = customChips || automaticChips || suggested.chips
+  const unique = new Set(chips.map(Number)).size === 5
+  const problem = !validAmount(+stack)
+    ? 'Enter a starting stack.'
+    : !automaticChips
+      ? 'Use positive blinds with the big blind higher than the small blind.'
+      : !unique || chips.some((v) => !validAmount(+v))
+        ? 'Choose five different chip values greater than zero.'
+        : ''
+  const [players, setPlayers] = useState(() =>
+    t.game.players.map((p) => ({
+      ...p,
+      stack: p.startingStack ?? stack,
+      custom: p.startingStack != null && p.startingStack !== stack,
+    })),
   )
   const [dealer, setDealer] = useState(t.game?.dealer || 0)
   function patch(i, field, value) {
-    setPlayers(players.map((p, j) => (j === i ? { ...p, [field]: value } : p)))
+    setPlayers(
+      players.map((p, j) =>
+        j === i ? { ...p, [field]: value, custom: field === 'stack' ? +value !== +stack : p.custom } : p,
+      ),
+    )
+  }
+  function updateStack(value) {
+    setStack(value)
+    setPlayers(players.map((p) => (p.custom ? p : { ...p, stack: value })))
+  }
+  function auto() {
+    setBlinds(null)
+    setCustomChips(null)
+    sound('select')
   }
   function remove(i) {
     setPlayers(players.filter((_, j) => i !== j))
     setDealer(dealer === i ? 0 : dealer > i ? dealer - 1 : dealer)
   }
   function add() {
-    const used = new Set(players.map((p) => p.name))
+    const used = new Set(players.map((p) => p.name.trim().toLowerCase()))
     let n = players.length + 1
-    while (used.has('Player ' + n)) n++
+    while (used.has('player ' + n)) n++
     setPlayers([...players, { name: 'Player ' + n, stack, avatar: n - 1 }])
   }
   function submit(e) {
     e.preventDefault()
+    if (problem) return
     t.start({
+      startingStack: +stack,
       small: +small,
       big: +big,
       chips: chips.map(Number),
@@ -76,66 +108,106 @@ function Setup({ t, prefs, change }) {
     })
   }
   return (
-    <form onSubmit={submit} className="setupForm">
-      <div className="roomLabel">Table stakes</div>
-      <div className="fields">
-        <label>
+    <form
+      onSubmit={submit}
+      className="setupForm"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          e.target.blur()
+        }
+      }}
+    >
+      <div className="stakeHead">
+        <label htmlFor="startingStack" className="roomLabel">
           Starting stack
-          <NumberField
-            value={stack}
-            onChange={(v) => {
-              setStack(v)
-              setPlayers(players.map((p) => ({ ...p, stack: v })))
-            }}
-          />
         </label>
-        <label>
-          Small blind
-          <NumberField value={small} onChange={setSmall} />
-        </label>
-        <label>
-          Big blind
-          <NumberField value={big} onChange={setBig} />
-        </label>
-      </div>
-      <div className="blindPresets" role="group" aria-label="Blind presets">
-        {[
-          [1, 2],
-          [5, 10],
-          [25, 50],
-          [50, 100],
-        ].map(([sb, bb]) => (
+        {t.saved && (
           <button
-            key={sb}
             type="button"
-            aria-pressed={+small === sb && +big === bb}
             onClick={() => {
-              setSmall(sb)
-              setBig(bb)
+              setBlinds({ small: t.game.small, big: t.game.big })
+              setCustomChips(t.game.chips)
+              updateStack(t.game.startingStack || 10000)
               sound('select')
             }}
           >
-            {sb} / {bb}
+            Last stakes
+          </button>
+        )}
+      </div>
+      <div className="stackField">
+        <Coins size={22} />
+        <NumberField id="startingStack" value={stack} onChange={updateStack} />
+        <span>{automaticChips && +stack ? fmt(Math.round((+stack / +big) * 10) / 10) + ' BB' : '—'}</span>
+      </div>
+      <div className="blindPresets" role="group" aria-label="Stack presets">
+        {[500, 1000, 5000, 10000].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={+stack === n}
+            onClick={() => {
+              updateStack(n)
+              sound('select')
+            }}
+          >
+            {fmt(n)}
           </button>
         ))}
       </div>
-      <details>
-        <summary>
-          Chip values <span>{chips.map((n) => fmt(+n)).join(' · ')}</span>
+      <div className="stakeHead">
+        <div className="roomLabel">Blinds &amp; chips</div>
+        {blinds || customChips ? (
+          <button type="button" onClick={auto}>
+            Use auto
+          </button>
+        ) : (
+          <small>Auto · {prefs.depth} BB target</small>
+        )}
+      </div>
+      <div className="fields">
+        <label>
+          Small blind
+          <NumberField value={small} onChange={(small) => setBlinds({ small, big })} />
+        </label>
+        <label>
+          Big blind
+          <NumberField value={big} onChange={(big) => setBlinds({ small, big })} />
+        </label>
+      </div>
+      <details
+        className="chipEditor"
+        onToggle={(e) => {
+          if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'nearest' })
+        }}
+      >
+        <summary aria-label="Chip values">
+          <span className="previewRack">
+            {chips.map((n, i) => (
+              <Chip key={i} value={+n} i={i} count={3} />
+            ))}
+          </span>
+          <span className="editChips">
+            Edit chips <ChevronRight size={14} />
+          </span>
         </summary>
         <div className="denoms">
           {chips.map((v, i) => (
             <label key={i}>
-              <Chip value={+v} i={i} />
               <NumberField
                 aria-label={'Chip ' + (i + 1)}
                 value={v}
-                onChange={(n) => setChips(chips.map((c, j) => (j === i ? n : c)))}
+                onChange={(n) => setCustomChips(chips.map((c, j) => (j === i ? n : c)))}
               />
             </label>
           ))}
         </div>
+        <small>Chips are sorted from low to high when you start.</small>
       </details>
+      {!problem && +stack <= +big && (
+        <div className="setupError">The starting stack is at most one big blind.</div>
+      )}
       <button
         type="button"
         role="switch"
@@ -167,7 +239,16 @@ function Setup({ t, prefs, change }) {
           </button>
         </div>
       </div>
-      <p>Seat players clockwise. Tap D to pick the first dealer.</p>
+      <p>Seat clockwise. Tap D to choose the dealer.</p>
+      {players.some((p) => p.custom) && (
+        <button
+          type="button"
+          className="syncStacks"
+          onClick={() => setPlayers(players.map((p) => ({ ...p, stack, custom: false })))}
+        >
+          Reset individual stacks to {fmt(+stack)}
+        </button>
+      )}
       {players.map((p, i) => (
         <div className="setupRow" key={i}>
           {prefs.avatars && (
@@ -195,6 +276,7 @@ function Setup({ t, prefs, change }) {
           <button
             type="button"
             className={'dChoice ' + (dealer === i ? 'chosen' : '')}
+            aria-pressed={dealer === i}
             onClick={() => setDealer(i)}
             aria-label={'Make ' + p.name + ' dealer'}
           >
@@ -215,7 +297,12 @@ function Setup({ t, prefs, change }) {
       </button>
       {t.saved && <small>Starting a game replaces the current table and its history.</small>}
       <footer>
-        <button className="primary">
+        {problem && (
+          <div role="alert" className="setupError">
+            {problem}
+          </div>
+        )}
+        <button className="primary" disabled={!!problem}>
           Start game <ChevronRight size={18} />
         </button>
       </footer>
@@ -239,20 +326,27 @@ function Players({ t, notify }) {
               <small>
                 {i === g.turn
                   ? 'To act'
-                  : p.out
-                    ? 'Out'
-                    : p.fold
-                      ? 'Folded'
-                      : p.paid
-                        ? fmt(p.paid) + ' in pot'
-                        : 'Seated'}
+                  : g.phase === 'done'
+                    ? p.stack
+                      ? 'Ready'
+                      : 'Out'
+                    : p.out
+                      ? 'Out'
+                      : p.fold
+                        ? 'Folded'
+                        : p.paid
+                          ? fmt(p.paid) + ' in pot'
+                          : 'Seated'}
               </small>
             </div>
             <b className="push">{fmt(p.stack)}</b>
             {g.phase === 'done' && (
               <button
                 aria-label={'Rebuy for ' + p.name}
-                onClick={() => setId(id === i ? -1 : i)}
+                onClick={() => {
+                  setAmount(p.startingStack || g.startingStack || p.buyIn || 10000)
+                  setId(id === i ? -1 : i)
+                }}
                 className="icon"
               >
                 <Plus />
@@ -261,7 +355,7 @@ function Players({ t, notify }) {
           </div>
           {id === i && (
             <div className="fields">
-              <NumberField value={amount} onChange={setAmount} />
+              <NumberField aria-label="Rebuy amount" value={amount} onChange={setAmount} />
               <button
                 className="secondary"
                 onClick={() => {
@@ -432,7 +526,7 @@ function App() {
   }
   const play = () => {
     if (t.saved) go('table')
-    else t.start(initial)
+    else t.start({ ...initial, ...stakesFor(initial.players[0].stack, prefs.depth) })
   }
   const visit = (target) => {
     hide()
@@ -472,6 +566,7 @@ function App() {
         data-avatars={prefs.avatars}
         className={page === 'table' ? 'app' : 'shell'}
         data-instant={prefs.instant}
+        data-haptics={prefs.haptics}
         data-focus={!prefs.seats}
         data-phase={g.phase}
         data-motion={t.transition?.type}
@@ -559,7 +654,9 @@ function App() {
                 </button>
               </nav>
             </header>
-            <GameTable t={t} open={open} />
+            <PlaySettings.Provider value={prefs}>
+              <GameTable t={t} open={open} />
+            </PlaySettings.Provider>
           </>
         )}
         {panel ? (

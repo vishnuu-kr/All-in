@@ -18,6 +18,7 @@ import {
   SquareArrowOutUpRight,
 } from 'lucide-react'
 import { format as fmt, streets, sum } from './game'
+import { depths } from './stakes'
 import { asset, level, setLevel, sound } from './sound'
 import { Face } from './Table'
 import './lobby.css'
@@ -52,10 +53,21 @@ export function usePrefs() {
     try {
       stored = JSON.parse(localStorage.getItem('allInOptions')) || {}
     } catch {}
-    return { seats: false, awake: false, avatars: true, instant: false, ...stored }
+    return {
+      seats: false,
+      awake: false,
+      avatars: true,
+      instant: false,
+      haptics: true,
+      guardAllIn: false,
+      showDepth: false,
+      ...stored,
+      depth: depths.includes(stored.depth) ? stored.depth : 100,
+      holdTime: [320, 480, 750].includes(stored.holdTime) ? stored.holdTime : 480,
+    }
   })
-  function change(key) {
-    const next = { ...prefs, [key]: !prefs[key] }
+  function change(key, value = !prefs[key]) {
+    const next = { ...prefs, [key]: value }
     set(next)
     try {
       localStorage.setItem('allInOptions', JSON.stringify(next))
@@ -102,8 +114,64 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
   const [volume, setVolume] = useState(level)
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone
   const local = location.protocol === 'file:'
+  function choices(title, key, values, labels, detail) {
+    return (
+      <div className="pref choiceSetting">
+        <span>
+          {title}
+          <small>{detail}</small>
+        </span>
+        <div className="blindPresets" role="group" aria-label={title}>
+          {values.map((value, i) => (
+            <button
+              key={value}
+              aria-pressed={prefs[key] === value}
+              onClick={() => {
+                change(key, value)
+                sound('select')
+              }}
+            >
+              {labels[i]}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
   return (
     <>
+      <div className="roomLabel">Game setup</div>
+      <div className="surfaceBox">
+        {choices(
+          'Starting depth',
+          'depth',
+          depths,
+          depths.map((n) => n + ' BB'),
+          'Target big blinds per stack in new games. Lower values make play faster.',
+        )}
+        <Setting
+          title="Show stack depth"
+          checked={prefs.showDepth}
+          change={() => change('showDepth')}
+          detail="Show the current player’s stack in big blinds too"
+        />
+      </div>
+      <div className="roomLabel">Betting controls</div>
+      <div className="surfaceBox">
+        {choices(
+          'Hold duration',
+          'holdTime',
+          [320, 480, 750],
+          ['Quick', 'Standard', 'Long'],
+          'Hold for ' + prefs.holdTime / 1000 + ' seconds to commit an action.',
+        )}
+        <Setting
+          title="Protect all in"
+          checked={prefs.guardAllIn}
+          change={() => change('guardAllIn')}
+          detail="Taps and swipes prepare an all-in bet. Hold to commit it."
+        />
+      </div>
       <div className="roomLabel">Sound &amp; feedback</div>
       <div className="surfaceBox">
         <Setting
@@ -130,6 +198,14 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
             />
             <output>{volume}%</output>
           </label>
+        )}
+        {navigator.vibrate && (
+          <Setting
+            title="Haptic feedback"
+            checked={prefs.haptics}
+            change={() => change('haptics')}
+            detail="Vibrate on chip pushes, actions and payouts"
+          />
         )}
       </div>
       <div className="roomLabel">At the table</div>

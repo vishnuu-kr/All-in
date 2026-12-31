@@ -362,7 +362,7 @@ export function Guide() {
             ],
             [
               'All in',
-              'Tap All in or swipe the bar toward the pot to commit immediately. If calling uses your last chips, hold Call all-in instead. Undo reverses the last action.',
+              'Tap All in or swipe the bar toward the pot. This commits immediately unless Protect all in is on in Settings. Hold Call all-in when matching uses your last chips. Undo reverses the last action.',
             ],
           ].map(([name, detail]) => (
             <div className="betLesson" key={name}>

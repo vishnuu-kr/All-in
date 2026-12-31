@@ -4,12 +4,13 @@ import { sound } from './sound'
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const buzz = (ms) => {
-  if (!reduced()) navigator.vibrate?.(ms)
+  if (!reduced() && !document.querySelector('.app[data-haptics=false]')) navigator.vibrate?.(ms)
 }
-const holdTime = 480
+export const PlaySettings = React.createContext({ holdTime: 480 })
 
 // Pointer and keyboard holds use one timer and one cancellation path.
 export function Hold({ children, label, className, disabled, onCommit, onTap, amount }) {
+  const { holdTime } = React.useContext(PlaySettings)
   const ref = useRef()
   const pending = useRef()
   const hintTimer = useRef()
@@ -80,7 +81,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, am
       disabled={disabled}
       className={'hold ' + className + (long ? ' long' : '') + (stacked ? ' stacked' : '')}
       aria-label={label}
-      aria-description="Hold for half a second to confirm"
+      aria-description={'Hold for ' + holdTime / 1000 + ' seconds to confirm'}
       style={{ '--hold': holdTime + 'ms', '--amount-digits': digits }}
       onPointerDown={(e) => {
         if (e.button !== 0 || !e.isPrimary) return
@@ -192,6 +193,7 @@ function putBack(g, released) {
   }
 }
 export function useRack({ preview, drop, add, allIn, busy }) {
+  const { guardAllIn } = React.useContext(PlaySettings)
   const current = useRef()
   const latest = useRef()
   latest.current = { preview, drop, add, allIn, busy }
@@ -332,7 +334,16 @@ export function useRack({ preview, drop, add, allIn, busy }) {
         buzz(8)
       }
       const [title, subtitle] = g.all
-        ? ['ALL IN', ready ? 'Release to push' : g.horizontal ? 'Swipe left' : 'Swipe up']
+        ? [
+            'ALL IN',
+            ready
+              ? guardAllIn
+                ? 'Release to prepare'
+                : 'Release to push'
+              : g.horizontal
+                ? 'Swipe left'
+                : 'Swipe up',
+          ]
         : latest.current.preview(g.i, ready, g.horizontal)
       g.message.firstChild.textContent = title
       g.message.lastChild.textContent = subtitle

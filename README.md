@@ -10,11 +10,11 @@ Use **New game** on the home screen to choose your players or **Quick play** to 
 
 For a standalone copy, build the project and open **All-In.html** in a browser that supports local HTML files. It includes the code, fonts, cards, avatars and sounds. No installation or connection is needed. The playable example starts with six people. Tap **New game** to replace it with your own table.
 
-1. Enter the players in clockwise order. Tap a face to change the avatar and D to set the first dealer. Edit the starting stack for everyone or set balances individually. Expand Chip values to customize the five shortcuts.
+1. Type a starting stack or pick a preset. The blinds and five chips update automatically. Edit either blind or choose **Edit chips** to customize the values. **Use auto** restores suggestions and **Last stakes** recalls the previous table. Seat players clockwise. Tap a face to change the avatar and D to set the first dealer. Individual stack overrides stay in place when the shared stack changes.
 2. Tap a chip to set the total for this street. A short tap on Raise or Bet opens the editor with a suggested minimum. The first chip replaces that suggestion. For example, tap 100 with a minimum of 10 to set the total to 100. Extra chips add their face value. Hold a chip to repeat. The total includes anything you already put in on this street.
 3. Push one chip straight up (left in phone landscape) or drag it to the pot. Release when the ring lights to submit the previewed total. Pull back to the rack before release to cancel. Below the minimum, the chip stays in your draft. Clear cancels the draft.
 4. Hold Fold, Call, Check, Raise or Bet for about half a second. Slide away or let go early to cancel. You can hold Space or Enter on a focused action. The next player moves into place after the chips land.
-5. **All in is immediate.** Tap All in or swipe the bar below the chips toward the pot. Release once the ring lights up. Pull back before release to cancel the swipe. When the only call uses the entire stack, hold **Call all-in**. Undo reverses the last completed action.
+5. **All in is immediate by default.** Tap All in or swipe the bar below the chips toward the pot. Release once the ring lights up. Pull back before release to cancel the swipe. With **Protect all in** enabled, hold the resulting bet to commit it. When the only call uses the entire stack, hold **Call all-in**. Undo reverses the last completed action.
 6. Deal the physical board as the street changes. Three cards flip on the flop, then one each on the turn and river. If betting ends early at showdown, the remaining cards flip together in sequence. Gold symbols mark dealt cards. At showdown, tap **Choose winners** to select players manually or **Enter cards to find the winner** to compare hands. Enter five community cards and two cards per live player. Review the strongest five cards for each pot, then tap **Award chips**. The card picker uses one 52-card deck and supports up to 23 live hands. Entries save locally with the current hand. Undo after payout restores the cards for corrections. A fold that leaves a single player automatically awards the pot. Add chips under Players between hands.
 7. Tap the pot to review actions during a hand. Use the speaker control to mute or enable sound effects. The device’s reduced-motion setting skips animation.
 
@@ -23,6 +23,10 @@ The table follows the active player. Phones focus on the acting player. Tap the 
 Game history, the betting round, the pile, balances and the last undo are saved in this browser’s local storage when available. Clearing site data, changing browsers or moving the standalone file can lose access to that save. Keep the file at the same path. The standalone file and installed PWA each have their own save.
 
 ## Table preferences
+
+- **Starting depth** targets 50, 100 (default) or 200 big blinds for a new game. The blinds round to whole-chip levels, with a minimum of 1 / 2. The setup preview shows the actual depth. **Show stack depth** also shows big blinds during play.
+- **Hold duration** sets the action delay to 320, 480 or 750 milliseconds. **Haptic feedback** is available on devices with vibration support.
+- Rebuys default to the player's original stack. You can change the amount before adding chips.
 
 - Switch **Show avatars** off from New game, Settings, or the table menu. Names, positions and balances remain visible. The choice persists on this device.
 - Adjust effects volume in Settings, or mute using the speaker. Enable **Quick turns** for immediate handoffs.

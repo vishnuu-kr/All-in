@@ -1072,8 +1072,178 @@
   border-color: var(--gold);
   background: #49351e;
 }
-#root .sheet .setupForm .roomLabel {
-  margin-bottom: 11px;
+.stakeHead,
+.stackField,
+.chipEditor summary,
+.previewRack,
+.editChips {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.stakeHead {
+  min-height: 35px;
+  gap: 5px;
+}
+.stakeHead .roomLabel {
+  margin: 0;
+  letter-spacing: 0.1em;
+}
+.stakeHead small {
+  font-size: 12px;
+}
+.stakeHead button,
+.syncStacks {
+  color: var(--gold);
+  background: #ffffff09;
+  border-radius: 18px;
+  font-size: 12px;
+  padding: 9px 12px;
+}
+.syncStacks {
+  margin-bottom: 9px;
+}
+#root .setupForm .stackField {
+  border: 1px solid #e3b66b48;
+  border-radius: 15px;
+  background: linear-gradient(110deg, #241e17, #110f0e 78%);
+  padding: 3px 14px;
+  gap: 10px;
+  color: var(--gold);
+  margin-top: 5px;
+}
+#root .setupForm .stackField input {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  height: 48px;
+  font: 800 clamp(20px, 6.8vw, 29px)/1 var(--taste-display);
+  letter-spacing: -0.035em;
+  color: var(--ivory);
+  background: none;
+  border: none;
+}
+.stackField span {
+  font-weight: 700;
+  font-size: 13px;
+}
+.stackField:focus-within {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+#root .stackField input:focus {
+  outline: none;
+  box-shadow: none;
+}
+.setupForm .blindPresets {
+  margin-bottom: 12px;
+}
+.setupForm .fields {
+  margin: 4px 0 0;
+}
+.chipEditor {
+  padding: 12px 0;
+  margin: 0;
+  border: 0;
+}
+#root .sheet:has(.setupForm) {
+  scroll-padding-bottom: 108px;
+}
+#root .sheet:has(.setupForm) .dialogTitle {
+  margin-bottom: 8px;
+}
+#root .setupForm footer {
+  z-index: 1;
+  padding-top: 6px;
+  box-shadow: 0 -9px 12px #131419d9;
+}
+#root .setupForm footer .setupError {
+  padding-bottom: 2px;
+}
+@media (max-height: 660px) {
+  #root .setupForm:has(.chipEditor[open]) footer {
+    position: static;
+    margin-bottom: 0;
+  }
+}
+.chipEditor[open] summary {
+  display: block;
+}
+.chipEditor[open] .editChips {
+  display: none;
+}
+.chipEditor[open] .previewRack {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.chipEditor[open] .previewRack .token {
+  width: min(100%, 55px);
+  margin: auto;
+}
+.chipEditor[open] summary::before {
+  content: 'Close editor   ×';
+  display: block;
+  text-align: right;
+  color: var(--gold);
+  font-size: 13px;
+  padding: 0 0 8px;
+}
+.chipEditor summary::-webkit-details-marker {
+  display: none;
+}
+.chipEditor summary span {
+  float: none;
+}
+.chipEditor summary {
+  gap: 12px;
+}
+.previewRack {
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.previewRack .token {
+  width: min(18%, 54px);
+}
+.editChips {
+  gap: 2px;
+  font-weight: 650;
+}
+.chipEditor .denoms {
+  gap: 4px;
+}
+.chipEditor .denoms label {
+  margin: 0;
+}
+.chipEditor small {
+  display: block;
+  margin-top: 7px;
+  font-size: 12px;
+}
+.setupError {
+  color: #ffba9f;
+  padding: 0 0 10px;
+  font-size: 13px;
+}
+#root .pref.choiceSetting {
+  display: block;
+}
+.choiceSetting small {
+  line-height: 1.45;
+}
+#root .bbDepth {
+  color: #ced1e1;
+  font-size: clamp(11px, 2.6cqh, 15px);
+  font-weight: 570;
+}
+@media (max-height: 660px) {
+  #root .app .seat.front .seat-copy:has(.bbDepth) {
+    gap: 1px;
+    line-height: 1.04;
+  }
+  #root .app .front .seat-copy:has(.bbDepth) b {
+    font-size: min(5vw, 5.2cqh);
+  }
 }
 #root .blindPresets {
   display: flex;

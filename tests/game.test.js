@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, move, options, sum } from '../src/game.js'
+import { stakesFor, suggestChips, depths } from '../src/stakes.js'
 const game = (...stacks) =>
   createGame({
     players: stacks.map((stack, i) => ({ stack, name: 'p' + i })),
@@ -12,6 +13,38 @@ const act = (g, ...steps) =>
   steps.reduce((s, a) => move(s, typeof a === 'number' ? { type: 'raise', amount: a } : { type: a }), g)
 const match = 'match',
   fold = 'fold'
+test('automatic levels and chip values cover the blinds at every stack size', () => {
+  assert.deepEqual(stakesFor(10000), { small: 50, big: 100, chips: [5, 25, 100, 500, 1000] })
+  assert.deepEqual(stakesFor(1000), { small: 5, big: 10, chips: [1, 5, 10, 50, 100] })
+  assert.equal(stakesFor(1000, 50).big, 20)
+  assert.equal(stakesFor(1000, 200).big, 5)
+  for (const depth of depths) {
+    let previous = 0
+    for (let size = 1; size < 1000000000; size = Math.ceil(size * 1.03)) {
+      const { small, big, chips } = stakesFor(size, depth)
+      assert.ok(big >= previous && small > 0 && small < big)
+      previous = big
+      assert.equal(chips.length, 5)
+      assert.ok(chips.every((v, i) => Number.isInteger(v) && v > (chips[i - 1] || 0) && v <= 999999999))
+      assert.equal(small % chips[0], 0)
+      assert.equal(big % chips[0], 0)
+    }
+  }
+  assert.equal(suggestChips(100, 100), null)
+  assert.deepEqual(suggestChips(13, 27), [1, 13, 27, 135, 270])
+  assert.equal(suggestChips(1, 999999999).length, 5)
+})
+test('big blind moves to the next funded seat when the small blind busts and returns', () => {
+  const first = act(game(100, 5, 100, 100), fold, fold)
+  const won = move(first, { type: 'award', winners: [[2]] })
+  const next = act(won, 'next')
+  assert.deepEqual([next.dealer, next.sb, next.bb], [0, 2, 3])
+  const again = act(next, fold, fold)
+  const rebought = move(again, { type: 'rebuy', i: 1, amount: 20 })
+  assert.equal(rebought.players[1].out, false)
+  assert.equal(rebought.players[1].startingStack, 5)
+  assert.equal(act(rebought, 'next').bb, 0)
+})
 test('blind option and postflop order', () => {
   const g = game(100, 100, 100, 100)
   assert.equal(g.turn, 3)
