@@ -22,7 +22,14 @@ export function prime() {
       context = new (window.AudioContext || window.webkitAudioContext)()
       master = context.createGain()
       master.gain.value = level / 100
-      master.connect(context.destination)
+      // Leave headroom for simultaneous impacts on small phone speakers.
+      const limiter = context.createDynamicsCompressor()
+      limiter.threshold.value = -9
+      limiter.knee.value = 7
+      limiter.ratio.value = 6
+      limiter.attack.value = 0.003
+      limiter.release.value = 0.115
+      master.connect(limiter).connect(context.destination)
       buffers = samples.map(async (bytes) => {
         const data = await bytes
         return data ? context.decodeAudioData(data).catch(() => null) : null
@@ -56,7 +63,7 @@ export function setAudio(on) {
   }
   if (on) sound('select')
 }
-function hit(index, delay, offset, duration, speed, gain) {
+function hit(index, delay, offset, duration, speed, gain, pan = 0) {
   const start = context.currentTime + delay
   buffers[index].then((buffer) => {
     if (!buffer || !audible || context.currentTime > start + 0.3) return
@@ -67,7 +74,12 @@ function hit(index, delay, offset, duration, speed, gain) {
     source.playbackRate.value = speed
     amp.gain.setValueAtTime(gain, t)
     amp.gain.setTargetAtTime(0, t + (duration / speed) * 0.83, 0.012)
-    source.connect(amp).connect(master)
+    source.connect(amp)
+    if (pan && context.createStereoPanner) {
+      const stereo = context.createStereoPanner()
+      stereo.pan.value = pan
+      amp.connect(stereo).connect(master)
+    } else amp.connect(master)
     source.start(t, offset, duration)
   })
 }
@@ -106,6 +118,42 @@ function impact(strength = 1, delay = 0) {
   osc.start(t)
   osc.stop(t + 0.33)
 }
+// A felt-damped stack settles in short, irregular groups. Keep one centered
+// transient for mono, with quieter reflections to the sides.
+function scatter(count, start = 0, volume = 0.24) {
+  for (let i = 0; i < count; i++) {
+    const delay = start + i * (0.016 + 0.003 * i) + Math.random() * 0.009
+    const pan = (i % 2 ? -1 : 1) * (0.18 + Math.random() * 0.44)
+    hit(
+      0,
+      delay,
+      i % 3 === 2 ? 0.178 : 0,
+      0.105,
+      0.86 + Math.random() * 0.42,
+      volume * (1 - (i / count) * 0.7),
+      pan,
+    )
+  }
+}
+// Inharmonic vibration of the rim, very short so it reads as a chip, not a bell.
+function rim(delay, gain, ratio = 1) {
+  const t = context.currentTime + delay
+  for (const [hz, decay, level] of [
+    [830, 0.066, 1],
+    [1907, 0.041, 0.53],
+    [3211, 0.032, 0.29],
+  ]) {
+    const osc = context.createOscillator(),
+      amp = context.createGain()
+    osc.frequency.value = hz * ratio
+    amp.gain.setValueAtTime(0.0001, t)
+    amp.gain.linearRampToValueAtTime(gain * level, t + 0.002)
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + decay)
+    osc.connect(amp).connect(master)
+    osc.start(t)
+    osc.stop(t + decay + 0.008)
+  }
+}
 export function sound(type) {
   if (!audible) return
   prime()
@@ -123,7 +171,8 @@ export function sound(type) {
   const thud = (d = 0, s = 1, g = 0.45) => hit(0, d, 0.178, 0.165, s, g)
   if (type.startsWith('chip')) {
     const speed = [1.32, 1.18, 1.04, 0.95, 0.83][Number(type.at(-1))] || 1
-    tap(0, speed, 0.44)
+    rim(0.005, 0.042, speed)
+    hit(0, 0, 0, 0.14, speed, 0.44, (Number(type.at(-1)) - 2) * 0.23)
     thud(0.042, speed * 0.93, 0.2)
     return
   }
@@ -146,6 +195,7 @@ export function sound(type) {
       tap(0, 1.06 + Math.random() * 0.09)
       break
     case 'fold':
+      hit(2, 0.1, 0.035, 0.19, 1.09, 0.31, -0.58)
       hit(2, 0.025, 0, 0.26, 0.86, 0.5)
       sweep(0.26, 0.095, 3650, 0.078)
       hit(2, 0.18, 0, 0.24, 1.22, 0.39)
@@ -153,12 +203,15 @@ export function sound(type) {
       thud(0.46, 0.89, 0.13)
       break
     case 'check':
+      hit(0, 0.06, 0.17, 0.1, 0.61, 0.24, -0.22)
+      hit(0, 0.202, 0.168, 0.096, 0.66, 0.26, 0.22)
       impact(0.22, 0.056)
       impact(0.28, 0.201)
       thud(0.055, 0.69, 0.4)
       thud(0.2, 0.79, 0.44)
       break
     case 'armed':
+      rim(0.018, 0.04, 1.22)
       tap(0, 1.4, 0.3)
       thud(0.037, 1.25, 0.19)
       break
@@ -176,22 +229,31 @@ export function sound(type) {
       thud(0.43, 0.72, 0.36)
       break
     case 'raiseLand':
+      scatter(5)
+      rim(0.015, 0.06, 0.91)
       impact(0.51)
       thud(0, 0.76, 0.36)
       tap(0.06, 1.21, 0.25)
       tap(0.12, 1.02, 0.14)
       break
     case 'land':
+      rim(0.004, 0.056)
+      impact(0.25)
       thud(0, 0.9, 0.24)
       tap(0.045, 1.14, 0.19)
       break
     case 'impact':
+      scatter(9, 0, 0.25)
+      rim(0.06, 0.065, 0.92)
       impact()
       hit(1, 0, 0.04, 0.51, 1.21, 0.55)
       thud(0.12, 0.8, 0.39)
       tap(0.28, 1.08, 0.29)
       break
     case 'all':
+      scatter(5, 0.04, 0.24)
+      hit(1, 0.3, 0.12, 0.55, 0.81, 0.28, -0.42)
+      hit(1, 0.51, 0.11, 0.53, 1.04, 0.31, 0.49)
       sweep()
       impact()
       thud(0, 0.68)
@@ -204,12 +266,16 @@ export function sound(type) {
       thud(1.04, 0.87, 0.3)
       break
     case 'win':
+      scatter(7, 0.32, 0.22)
+      scatter(7, 1.17, 0.25)
+      rim(1.31, 0.085, 1.1)
+      impact(0.82, 1.27)
       sweep()
-      impact(.52,.14)
-      sweep(.44,.14,2700,.63)
-      hit(1,.87,.08,.58,1.22,.4)
-      tap(1.24,1.43,.22)
-      thud(1.31,.76,.24)
+      impact(0.52, 0.14)
+      sweep(0.44, 0.14, 2700, 0.63)
+      hit(1, 0.87, 0.08, 0.58, 1.22, 0.4)
+      tap(1.24, 1.43, 0.22)
+      thud(1.31, 0.76, 0.24)
       hit(2, 0.225, 0.03, 0.19, 0.7, 0.28)
       thud(0.72, 0.68, 0.34)
       tap(0.91, 1.02, 0.35)

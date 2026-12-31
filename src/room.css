@@ -1,0 +1,1407 @@
+/* Common materials for the table, lobby and session sheets. */
+:root {
+  --gold: #f3d39b;
+  --ivory: #faf6ec;
+  --muted: #b7b9b4;
+  --green: #81e5c2;
+  --panel: linear-gradient(135deg, #222623, #141716);
+  --brass: linear-gradient(156deg, #ffedc7 2%, #f3d192 59%, #dfb473);
+  --rim: 1px solid #ffedc81c;
+}
+#root .app,
+#root .shell {
+  color: var(--ivory);
+  font-variant-numeric: tabular-nums;
+}
+#root .app,
+#root .lobby {
+  background: radial-gradient(ellipse 75% 58% at 50% 31%, #203d34 0, #11241e 38%, #0a1311 73%, #070909 100%);
+  isolation: isolate;
+  position: relative;
+}
+#root .app::before,
+#root .lobby::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    url(/grain.webp) repeat center/165px,
+    repeating-linear-gradient(117deg, #fff2 0 1px, transparent 1px 3px);
+  opacity: 0.105;
+  mix-blend-mode: soft-light;
+}
+#root .stage::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0 max(-12vw, calc(50% - 635px)) 16%;
+  border: 1px solid #d9bc762e;
+  border-radius: 48% / 37%;
+  box-shadow:
+    0 0 0 5px #0001,
+    0 0 0 6px #edd29810,
+    inset 0 0 90px #021a1240;
+  mask-image: linear-gradient(transparent, #000 25%, #000 84%, transparent);
+}
+#root .app header .new,
+#root .icon,
+#root .secondary,
+#root .stepper,
+#root .betTools button,
+#root .more {
+  background: linear-gradient(155deg, #ffffff0b, transparent 70%), #181c1b;
+  border: var(--rim);
+  box-shadow:
+    inset 0 1px #fff1,
+    0 3px 8px #0003;
+}
+#root header .info {
+  background: none;
+  color: #d2d6cf;
+}
+#root header .street {
+  color: var(--green);
+}
+#root .app header nav {
+  gap: 7px;
+}
+#root header .navIcon,
+#root header .icon,
+#root header .new {
+  min-height: 40px;
+  min-width: 40px;
+}
+#root .seat:not(.front) .profile {
+  background: var(--panel);
+  border: var(--rim);
+}
+#root .front .profile::before,
+#root .front .profile::after,
+#root .front .seat-copy:before {
+  content: none;
+}
+#root .front .profile {
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  gap: 12px;
+}
+#root .front .face {
+  background: radial-gradient(at top, #5e4a32, #15120d);
+  border: 1.5px solid #dfb677;
+  border-radius: 50%;
+  filter: none;
+  box-shadow: 0 3px 12px #0006;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+#root .front .seat-copy > span:not(.status),
+#root .front .seat-copy .balance {
+  font-size: clamp(13px, 3.7cqh, 20px);
+  color: var(--ivory);
+  gap: 6px;
+  font-weight: 620;
+}
+#root .front .stackLabel {
+  color: #c0c6bf;
+  font: 500 0.86em var(--taste-sans);
+}
+#root .front .decision {
+  margin-left: auto;
+  text-align: right;
+  flex: none;
+  line-height: 1.12;
+}
+#root .decision small {
+  font-size: 14px;
+  color: #dedbd2;
+  letter-spacing: 0;
+}
+#root .decision strong {
+  display: block;
+  font: 800 min(30px, 6cqh, calc(158px / var(--digits))) / 1.23 var(--taste-display);
+  color: var(--green);
+  letter-spacing: -0.04em;
+}
+#root .front .backs i:not(:has(.playing)) {
+  background: url(/back.svg) center/cover;
+  box-shadow: 0 4px 10px #0009;
+}
+#root .reverse {
+  background: #0d1c19;
+  border-color: #ccb6835e;
+  box-shadow: inset 0 2px 5px #0008;
+}
+#root .reverse:before {
+  filter: none;
+  opacity: 0.64;
+}
+#root .arena .tableMirror {
+  opacity: 0.18;
+  filter: blur(1.4px);
+}
+#root .arena .pool {
+  background: radial-gradient(ellipse closest-side, #ce914743, #c7831c09 72%, transparent);
+  box-shadow: none;
+}
+#root .arena .pool:before,
+#root .arena .pool:after,
+#root .arena .pile:before,
+#root .chips:before,
+#root .chips:after {
+  content: none;
+}
+#root .pile .puck:not(.flight) {
+  filter: drop-shadow(0 2px 1px #0007) saturate(1.06);
+}
+#root .potLabel strong {
+  font-family: var(--taste-display);
+  letter-spacing: -0.045em;
+  color: var(--ivory);
+  text-shadow: 0 2px 8px #0007;
+}
+#root .potLabel .eyebrow,
+.roomLabel {
+  font: 720 11px/1.3 var(--taste-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+#root .chips .token:before {
+  opacity: 0.24;
+}
+#root .tray {
+  margin-bottom: 0;
+}
+.betContext {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: #d7d9d2;
+  grid-column: 1/-1;
+  grid-row: 1;
+  line-height: 1.24;
+  min-width: 0;
+}
+.betContext b {
+  color: var(--gold);
+}
+#root .side {
+  font-weight: 620;
+  min-height: 40px;
+  padding-inline: 13px;
+  gap: 6px;
+  background: #151b19;
+  box-shadow: none;
+  border: var(--rim);
+  white-space: nowrap;
+}
+#root .side.all {
+  color: var(--gold);
+}
+#root .side svg {
+  width: 16px;
+}
+#root .swipe {
+  color: #e6ceaa;
+  letter-spacing: 0;
+}
+#root .betTools button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #dab575;
+  background: #42321f;
+}
+#root .betTools .swipe {
+  background: #2c271d;
+  border: var(--rim);
+  color: var(--gold);
+}
+#root .actions .fold {
+  background: linear-gradient(#332627, #251c1e);
+  color: #ffaba5;
+  border-color: #704543;
+  box-shadow:
+    inset 0 1px #ffffff0b,
+    0 3px #361f21;
+}
+#root .actions .call {
+  background: linear-gradient(#fffdf5, #e5e3de);
+  color: #171b1b;
+  box-shadow:
+    inset 0 1px white,
+    0 3px #999890;
+}
+#root .primary,
+#root .twoChoices .call {
+  background: var(--brass);
+  border-color: #ffe7b4b5;
+  color: #251b0c;
+  box-shadow:
+    inset 0 1px #fff8,
+    0 3px #996b36,
+    0 6px 22px #e3b98014;
+}
+#root .actions .holdHint {
+  font-weight: 570;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: clamp(10px, 10cqw, 12px);
+  opacity: 0.82;
+  white-space: nowrap;
+}
+#root .holdHint i {
+  display: none;
+}
+#root .actions .hold[data-holding] .fill {
+  border-right: 2px solid #fff6d5;
+}
+#root .hold[data-holding] .holdHint span {
+  display: none;
+}
+#root .hold[data-holding] .holdHint:after {
+  content: 'Slide off to cancel';
+}
+
+#root .matchOnly .tray {
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+#root .matchOnly .betContext {
+  grid-column: 2;
+  justify-self: center;
+}
+#root .matchOnly .undo {
+  grid-row: 1;
+  grid-column: 1;
+}
+@media (min-width: 741px) and (min-height: 571px) {
+  #root .seat.front {
+    --hero: min(11cqh, 76px);
+    gap: 20px;
+    padding: 10px 22px;
+    border: var(--rim);
+    border-radius: 23px;
+    background: linear-gradient(120deg, #28241ff0, #131616e8);
+    min-width: 420px;
+  }
+  #root .seat.front .profile {
+    flex: 1;
+    gap: 13px;
+  }
+  #root .front .seat-copy b {
+    max-width: 220px;
+    font-size: clamp(18px, 4.6cqh, 28px);
+  }
+  #root .seat.front .decision {
+    padding-left: 14px;
+  }
+  #root .betContext {
+    align-self: end;
+    margin-bottom: 5px;
+  }
+  #root .controls:not(.end) {
+    max-width: 800px;
+  }
+  #root .chips button {
+    width: min(8.5vw, 9dvh, 88px);
+  }
+  #root .tray:not(.matchOnly .tray) {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  #root .tray .chips {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #root .side.all {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  #root .controls:not(.matchOnly) .undo {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 740px) {
+  #root .app header .new {
+    padding: 0;
+    width: 40px;
+  }
+  #root .app header .new span {
+    display: none;
+  }
+  #root .app header .new svg {
+    display: block;
+    width: 19px;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  #root .app {
+    display: flex;
+    align-items: center;
+    --dock: min(92%, 510px);
+    padding-bottom: max(clamp(23px, 4dvh, 42px), calc(env(safe-area-inset-bottom) + 10px));
+  }
+  #root .app header {
+    height: clamp(76px, 10.8dvh, 96px);
+    padding-inline: 4%;
+  }
+  #root .app header nav {
+    gap: 4px;
+  }
+  #root .app header .brand {
+    font-size: clamp(19px, 5.5vw, 25px);
+  }
+  #root .app .stage {
+    min-height: 0;
+    flex: 1;
+  }
+  #root .app .controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: var(--dock);
+    margin: 0;
+    gap: 0;
+  }
+  #root .app .tray {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 2.2fr 1fr;
+    row-gap: clamp(4px, 1.05dvh, 11px);
+    margin: 0;
+    align-items: center;
+    position: relative;
+  }
+  #root .app .side {
+    position: static;
+    translate: none;
+    grid-row: 1;
+    grid-column: 1;
+    left: auto;
+    top: auto;
+    width: auto;
+    max-width: none;
+    min-height: 40px;
+    gap: 4px;
+    font-size: clamp(12px, 3.26vw, 14px);
+    padding: 0 1.6vw;
+    background: none;
+    border-color: transparent;
+  }
+  #root .app .side.all {
+    grid-column: 3;
+    justify-self: end;
+    padding-inline: 0;
+  }
+  #root .app .side.undo {
+    justify-self: start;
+    padding-inline: 0;
+  }
+  #root .app .betContext {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: clamp(11px, 3.05vw, 14px);
+    letter-spacing: -0.01em;
+  }
+  #root .app .editing .betContext {
+    flex-direction: column;
+    gap: 0;
+  }
+  #root .app .editing .betContext b {
+    font-size: 1.15em;
+  }
+  #root .app .matchOnly .tray {
+    grid-template-columns: auto 1fr;
+    margin: 5px 0 14px;
+  }
+  #root .app .matchOnly .betContext {
+    justify-self: end;
+    font-size: 14px;
+  }
+  #root .app .chips {
+    grid-row: 2;
+    grid-column: 1/-1;
+    width: 100%;
+    margin: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+  }
+  #root .app .chips button {
+    width: min(18.3%, 8.45dvh);
+    min-width: 44px;
+  }
+  #root .app .swipe:not(.betTools .swipe),
+  #root .app .betTools {
+    width: 100%;
+    height: clamp(45px, 6.5dvh, 59px);
+    margin: 0 auto;
+    font-size: clamp(12px, 3.35vw, 15px);
+  }
+  #root .app .actions {
+    width: 100%;
+    gap: 2%;
+    margin: 0;
+  }
+  #root .app .hold .command svg {
+    display: none;
+  }
+  #root .app .hold .command {
+    letter-spacing: -0.035em;
+    font-size: min(14.2cqw, 17px);
+  }
+  #root .app .hold.long .command {
+    font-size: min(12.1cqw, 16px);
+  }
+  #root .app .hold.primary.long:not(.stacked) .command {
+    font-size: min(11.55cqw, 16px);
+  }
+  #root .app .hold.stacked .command {
+    flex-direction: column;
+    font-size: min(13cqw, 14px);
+  }
+  #root .app .twoChoices .hold .command,
+  #root .app .edit .hold .command {
+    font-size: min(10.5cqw, 18px);
+  }
+  #root .app .arena {
+    --hero-y: 85%;
+    height: 100%;
+  }
+  #root .app .seat.front {
+    --hero: min(13.4vw, 13cqh, 71px);
+    width: min(92vw, 510px);
+    max-width: none;
+    gap: min(3.5vw, 18px);
+    padding: 0 3.7vw;
+    border-radius: clamp(15px, 5vw, 24px);
+    height: min(25cqh, 118px);
+    background: linear-gradient(115deg, #3b3023fa, #201f1bf5 45%, #161917f5);
+    border: 1px solid #e7c48a42;
+    box-shadow:
+      inset 0 1px #fff1,
+      0 7px 18px #0003;
+  }
+  #root .app .front .profile {
+    flex: 1;
+    gap: 2.25vw;
+  }
+  #root .app .front .backs {
+    margin: 0;
+  }
+  #root .app .front .backs i {
+    width: calc(var(--hero) * 0.81);
+  }
+  #root .app .seat.front .profile .seat-copy {
+    max-width: none;
+    flex: 1;
+    gap: 4px;
+    line-height: 1.2;
+  }
+  #root .app .seat.front .seat-copy b {
+    font-size: clamp(16px, min(5.15vw, 5.6cqh), 26px);
+    letter-spacing: -0.04em;
+  }
+  #root .app .front .seat-copy > span:not(.status),
+  #root .app .front .seat-copy .balance {
+    font-size: min(3.7vw, 17px, calc(29vw / var(--length)));
+    gap: 4px;
+  }
+  #root .app .decision small {
+    font-size: clamp(12px, 3.35vw, 16px);
+  }
+  #root .app .decision strong {
+    font-size: min(6.8vw, 31px, calc(33vw / var(--digits)));
+  }
+  #root .app .front .profile .status {
+    font-size: 13px;
+  }
+  #root .app[data-focus='true']:not(:has(.winner:not(.front))) .arena {
+    --board-y: 14%;
+    --hero-y: 85%;
+    --pot-y: 58%;
+  }
+  #root .app[data-focus='true']:not(:has(.winner:not(.front))) .boardCard {
+    width: min(12.4vw, 11.4cqh, 63px);
+  }
+  #root .app[data-focus='true']:not(:has(.winner:not(.front))) #pot:has(.pile) {
+    --size: min(16vw, 12.15cqh, 79px);
+    top: 68%;
+    transform: translateY(-50%);
+    gap: 1.6cqh;
+  }
+  #root .app[data-focus='true'] .potLabel {
+    flex-direction: column;
+    gap: 2px;
+  }
+  #root .app[data-focus='true'] #pot .eyebrow {
+    font-size: clamp(10px, 2.6cqh, 14px);
+  }
+  #root .app[data-focus='true'] .arena #pot strong {
+    font-size: min(10.3cqh, 11vw, calc(101vw / var(--digits)));
+    line-height: 1;
+  }
+  #root .app[data-focus='true']:not(:has(.winner:not(.front))) .pile {
+    height: calc(var(--size) * 1.89);
+    --base: 0.32;
+    --rise: 0.067;
+  }
+  #root .app[data-focus='false'] .arena,
+  #root .app:has(.winner:not(.front)) .arena {
+    --hero-y: 87%;
+    --pot-y: 61%;
+  }
+  #root .app[data-focus='false'] .seat.front,
+  #root .app:has(.winner:not(.front)) .seat.front {
+    height: min(22cqh, 105px);
+    --hero: min(12vw, 11cqh);
+  }
+  #root .app .end:not(.settled) {
+    gap: 6px;
+    padding: 0;
+  }
+  #root .app .end:not(.settled) .actions {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) and (max-height: 710px) {
+  #root .app .tray {
+    row-gap: 0;
+  }
+  #root .app .side {
+    min-height: 35px;
+  }
+  #root .app .seat.front {
+    padding-inline: 3vw;
+    gap: 3vw;
+  }
+  #root .app .hold .holdHint {
+    font-size: min(10px, 10.6cqw);
+  }
+  #root .app .actions .hold {
+    gap: 4px;
+  }
+  #root .app .side svg {
+    width: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #root .app .seat.front {
+    width: 85%;
+    gap: 2vw;
+    --hero: min(13cqh, 6.5vw);
+  }
+  #root .app .front .profile {
+    flex: 1;
+    gap: 1vw;
+  }
+  #root .app .front .decision small {
+    font-size: 10px;
+  }
+  #root .app .front .decision strong {
+    font-size: min(4.8cqh, calc(18vw / var(--digits)));
+  }
+  #root .app .front .seat-copy b {
+    max-width: 17vw;
+    font-size: min(2.3vw, 18px);
+  }
+  #root .app .front .seat-copy > span:not(.status),
+  #root .app .front .seat-copy .balance {
+    font-size: min(1.9vw, calc(15vw / var(--length)));
+    gap: 2px;
+  }
+  #root .app .tray {
+    grid-template-columns: auto 1fr auto;
+    gap: 0;
+  }
+  #root .app .side {
+    font-size: 11px;
+    padding: 0 3px;
+    min-height: 29px;
+    background: none;
+    border: none;
+  }
+  #root .app .side.all {
+    grid-column: 3;
+  }
+  #root .app .betContext {
+    grid-column: 2;
+    font-size: 10px;
+    gap: 0;
+    flex-direction: column;
+  }
+  #root .app .hold .holdHint {
+    font-size: min(10px, 10cqw);
+  }
+  #root .app .hold .command svg {
+    display: none;
+  }
+  #root .app .hold .command {
+    font-size: min(13cqw, 14px);
+  }
+  #root .app .hold.long .command {
+    font-size: min(11cqw, 14px);
+  }
+}
+
+#root .board:before {
+  background: none;
+}
+#root .swipe i {
+  width: 14%;
+}
+#root .swipe {
+  white-space: nowrap;
+}
+#root .app .seat.front .badge {
+  bottom: -6px;
+  left: -4px;
+}
+#root .app[data-avatars='false'] .seat.front .badge {
+  left: calc(-1 * var(--hero) * 0.55);
+  bottom: -6px;
+}
+#root .app .receipt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 95%;
+  height: 100%;
+  max-width: 600px;
+  gap: min(2.4cqh, 18px);
+  text-align: center;
+}
+#root .receipt #pot,
+#root .receipt .board {
+  position: static;
+  translate: none;
+  gap: 5px;
+  margin: 0;
+  display: flex;
+}
+#root .receipt #pot {
+  color: #d2cabe;
+  flex-direction: column;
+  font-size: clamp(12px, 2.7cqh, 16px);
+}
+#root .receipt #pot strong {
+  font: 800 min(11cqh, 17vw, calc(116vw / var(--digits)), 82px)/1.08 var(--taste-display);
+  background: linear-gradient(#fff5db 19%, #ffda94 59%, #c79052);
+  color: transparent;
+  background-clip: text;
+  letter-spacing: -0.05em;
+  text-shadow: none;
+}
+#root .receipt .receiptName {
+  font: 800 min(6.6cqh, 8vw, 41px)/1.08 var(--taste-display);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+#root .receipt .laurel {
+  width: min(20cqh, 31vw, 135px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(at top, #805531, #221910 73%);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 68px #eda03f50;
+  position: relative;
+  margin-bottom: 3cqh;
+}
+#root .receipt .laurel:before {
+  content: '';
+  position: absolute;
+  inset: -21%;
+  background: repeating-conic-gradient(#f7c77e 0 0.75deg, transparent 0.75deg 4deg);
+  mask: radial-gradient(closest-side, transparent 77%, black 78%, black 90%, transparent 96%);
+}
+#root .laurel img {
+  width: 100%;
+  border-radius: 50%;
+  border: 0;
+}
+#root .laurel svg {
+  color: var(--gold);
+  width: 55%;
+  height: 55%;
+}
+#root .receipt .board {
+  --card-size: min(10.9cqh, 13vw, 65px);
+  margin: 2cqh 0;
+  gap: min(1.7vw, 10px);
+}
+#root .winningFive > span {
+  rotate: calc((var(--i) - 2) * 4deg);
+  translate: 0 calc((var(--i) - 2) * (var(--i) - 2) * 2%);
+}
+#root .finalStack {
+  padding: 12px 24px;
+  color: #cfd2cc;
+  font-size: clamp(13px, 3.5cqh, 18px);
+  background: #ffffff08;
+  border: var(--rim);
+  border-radius: 18px;
+}
+#root .finalStack b {
+  color: var(--ivory);
+}
+#root .app:has(.receipt) .stage:before {
+  border: none;
+  box-shadow: none;
+  background: radial-gradient(ellipse at center, #c8924b23, transparent 67%);
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #root .app:has(.receipt) .stage {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #root .receipt .laurel {
+    width: 16cqh;
+  }
+  #root .receipt .finalStack {
+    padding: 3px 16px;
+  }
+  #root .receipt .receiptName {
+    font-size: 6cqh;
+  }
+  #root .receipt #pot strong {
+    font-size: 10cqh;
+  }
+  #root .app:has(.receipt) .controls.end {
+    align-self: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app[data-instant='false'] .receipt .laurel,
+  .app[data-instant='false'] .receipt .receiptName {
+    animation: reach 0.55s cubic-bezier(0.2, 0.85, 0.2, 1.25) both;
+  }
+  .app[data-instant='false'] .receipt #pot strong {
+    animation: reach 0.45s 0.11s ease-out both;
+  }
+  .app[data-instant='false'] .winningFive > span {
+    animation: revealCard 0.34s calc(0.23s + var(--i) * 0.065s) both;
+  }
+  @keyframes revealCard {
+    from {
+      opacity: 0;
+      transform: perspective(380px) translateY(18px) rotateY(-90deg);
+    }
+  }
+  @keyframes reach {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.8);
+    }
+  }
+}
+
+/* Shared room surfaces */
+#root .lobby {
+  background: radial-gradient(ellipse 82% 57% at 56% 25%, #1b362d, #0b1815 55%, #070a09 98%);
+}
+#root .showpiece {
+  background: radial-gradient(ellipse 40% 41%, #fba94938, transparent);
+}
+.heroArc {
+  position: absolute;
+  z-index: -1;
+  inset: 6% 8% 6%;
+  border-radius: 50%;
+  border: 1px solid #dfbd7c36;
+  box-shadow:
+    0 0 0 4px #081e171f,
+    0 0 0 5px #fddfac1f;
+  mask-image: linear-gradient(#000 20%, transparent 79%);
+}
+.heroArc span {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  font: normal 17px Georgia;
+  padding: 2px 9px;
+  background: transparent;
+  color: var(--gold);
+  border-radius: 50%;
+}
+#root .lobby .showpiece img {
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 14px 12px #0007);
+}
+#root .welcome h1 {
+  font-family: var(--taste-display);
+  font-weight: 800;
+  letter-spacing: -0.062em;
+}
+#root .welcome h1 em {
+  background-image: linear-gradient(#fff4db, #f2d090 68%, #c79752);
+}
+#root .welcome p,
+#root .resumeLine {
+  color: #c7cec7;
+}
+#root .lobby .tabs {
+  background: linear-gradient(140deg, #202622f5, #121815f7);
+  border: var(--rim);
+  border-radius: 23px;
+}
+#root .lobby .tabs button {
+  border-radius: 18px;
+  color: #c4c9c4;
+}
+#root .lobby .tabs [aria-current] {
+  color: var(--gold);
+  background: #f6d79210;
+}
+#root .lobby.subpage .tabs {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  margin-top: auto;
+}
+#root .lobby .pageTitle {
+  margin: 6px 0 24px;
+}
+#root .lobbyPage .surfaceBox,
+#root .totals {
+  background: linear-gradient(138deg, #222824db, #121614f2);
+  border: var(--rim);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px #fff1,
+    0 8px 24px #0002;
+}
+#root .lobbyPage .roomLabel + .surfaceBox {
+  margin: 9px 0 27px;
+}
+#root .totals {
+  background: linear-gradient(136deg, #3b3123, #201d17 72%);
+  padding-block: 19px;
+  gap: 0;
+}
+#root .totals div + div {
+  border-left: var(--rim);
+}
+#root .totals b {
+  color: var(--gold);
+  font-family: var(--taste-display);
+}
+#root .pref[aria-checked='true'] i {
+  background: var(--gold);
+}
+#root .pref i {
+  background: #474b47;
+}
+#root .pref i:after {
+  box-shadow: 0 1px 3px #0003;
+}
+#root .pref svg {
+  color: var(--gold);
+}
+#root .rankRow > span {
+  flex: 1;
+}
+#root .rankRow:first-child > small {
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 17px;
+}
+.stackTrack {
+  display: block;
+  background: #ffffff14;
+  height: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 7px;
+  max-width: 260px;
+}
+.stackTrack i {
+  display: block;
+  background: linear-gradient(90deg, #99723f, #f6d89e);
+  height: 100%;
+}
+#root .timeline {
+  padding: 5px 20px 20px;
+}
+.timeline .roomLabel {
+  margin: 18px 0 9px;
+}
+#root .timeline .activityRow {
+  justify-content: start;
+  gap: 11px;
+  padding: 10px 0 10px 14px;
+  position: relative;
+  min-height: 40px;
+  border-bottom: none;
+  border-left: 1px solid #ffdd992a;
+  font-weight: 530;
+  margin-left: 3px;
+}
+.timeline .activityRow:before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  width: 5px;
+  height: 5px;
+  background: #d2af75;
+  border-radius: 50%;
+}
+#root .timeline .activityRow span {
+  text-align: left;
+}
+.timeline .activityRow[data-win='true'] {
+  color: var(--green);
+}
+#root .activityTop select,
+#root .sheet input {
+  background: #0b100e;
+  border: var(--rim);
+}
+#root .sheet {
+  background: radial-gradient(ellipse 115% 45% at top left, #28322c, transparent), #141816;
+  color: var(--ivory);
+  border: var(--rim);
+}
+#root .sheet footer {
+  background: #141816;
+}
+#root .sheet .dialogTitle {
+  padding-bottom: 12px;
+  border-bottom: var(--rim);
+}
+#root .sheet .dialogTitle h2 {
+  letter-spacing: -0.045em;
+}
+#root .sheet .pref,
+#root .sheet .row {
+  border-color: #ffedcb12;
+}
+#root .sheet .picked,
+#root .bestCards {
+  background: linear-gradient(135deg, #392e1e, #231f19);
+  border-color: #eabe76aa;
+}
+#root .sheet .pick:not(.picked) {
+  background: #ffffff05;
+}
+#root .sheet .row.pick svg:first-child {
+  color: var(--gold);
+}
+#root .sheet .guideTabs,
+#root .sheet .streetTabs,
+#root .sheet .suitTabs {
+  background: #090e0c;
+}
+#root .sheet .lessonTable {
+  background: radial-gradient(ellipse at center, #315545, #11261e);
+  border: var(--rim);
+  box-shadow: inset 0 0 24px #0004;
+}
+#root .sheet .handGuide section {
+  border: var(--rim);
+  background: #0a13105c;
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 10px;
+}
+.rankNo {
+  margin-right: 12px;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+#root .sheet .deckRanks button {
+  background: linear-gradient(#333a36, #242a27);
+  box-shadow:
+    inset 0 1px #fff1,
+    0 2px 2px #0003;
+}
+#root .sheet .emptyCard {
+  background: #0e1411;
+  border-color: #eee6d647;
+}
+#root .sheet .cardPicker [aria-pressed='true'] .emptyCard {
+  border-color: var(--gold);
+  background: #49351e;
+}
+#root .sheet .setupForm .roomLabel {
+  margin-bottom: 11px;
+}
+#root .blindPresets {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+#root .blindPresets button {
+  flex: 1;
+  min-height: 39px;
+  background: #ffffff08;
+  border: var(--rim);
+  border-radius: 12px;
+  font-size: 13px;
+}
+#root .blindPresets button[aria-pressed='true'] {
+  background: #403423;
+  color: var(--gold);
+  border-color: #efcb876b;
+}
+#root .sheet .dChoice.chosen {
+  background: var(--brass);
+  color: #1a140d;
+}
+#root .setupSwitch {
+  margin: 0;
+}
+#root .sheet .setupRow .face {
+  background: #ffdb9b12;
+  border-radius: 50%;
+}
+#root .setupForm summary span {
+  color: var(--gold);
+}
+@media (max-height: 710px) {
+  #root .sheet:has(.cardPicker) .dialogTitle {
+    padding-bottom: 0;
+    border: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root [data-instant='false'] .lobbyPage {
+    animation: pageEntry 0.25s ease-out both;
+  }
+  #root [data-instant='false'] .stackTrack i {
+    transform-origin: left;
+    animation: charge 0.45s ease-out;
+  }
+  #root [data-instant='false'] .showpiece img {
+    animation: bringChips 0.65s cubic-bezier(0.18, 0.63, 0.18, 1) both;
+  }
+  @keyframes pageEntry {
+    from {
+      opacity: 0;
+      transform: translateY(9px);
+    }
+  }
+  @keyframes bringChips {
+    from {
+      opacity: 0.3;
+      transform: scale(0.94) translateY(12px);
+    }
+  }
+}
+#root .app .decision[data-sizing='true'] strong {
+  color: var(--gold);
+}
+#root .app .decision[data-sizing='true'] small {
+  color: var(--gold);
+}
+#root .app .betTools .swipe {
+  border: none;
+  background: none;
+}
+#root .controls.editing .betContext .leftover {
+  font-weight: 550;
+}
+#root .app .twoChoices .lastCall:not(.stacked) .command {
+  font-size: min(9.5cqw, 18px);
+}
+#root .app .twoChoices .lastCall .command svg {
+  display: none;
+}
+#root .app .hold[data-holding] .holdHint {
+  font-size: min(10cqw, 12px);
+}
+#root .app .hold.call .fill {
+  background: linear-gradient(95deg, #85ccad50, #6ecbaad9);
+}
+#root .app .chips button[data-selected] .token {
+  filter: drop-shadow(0 2px 5px #f7c47c55) brightness(1.13);
+}
+#root .app .arena .front .seat-copy b {
+  width: auto;
+}
+#root .app .betContext .leftover {
+  white-space: nowrap;
+}
+#root .app .actions > button:not(.primary, .hold) {
+  background: var(--panel);
+}
+#root .app .side:enabled:active {
+  background: #f1c67c14;
+}
+#root .app[data-motion] .betContext {
+  opacity: 0.4;
+}
+#root .app[data-motion='all'] .stage:before,
+#root .app[data-motion='win'] .stage:before {
+  border-color: #f5c7729e;
+}
+#root .app[data-motion='all'] .decision,
+#root .app[data-motion='fold'] .decision {
+  opacity: 0.4;
+}
+@media (min-width: 741px) and (min-height: 571px) {
+  #root .app .matchOnly {
+    max-width: 620px;
+  }
+  #root .app .matchOnly .betContext {
+    justify-self: end;
+    align-self: center;
+    margin: 0;
+  }
+  #root .app .controls.end .actions {
+    max-width: 670px;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  #root .app .hold.stacked {
+    gap: 3px;
+  }
+  #root .app .seat.front .face {
+    width: var(--hero);
+    height: var(--hero);
+  }
+  #root .app .seat.front .seat-copy b {
+    max-width: 100%;
+  }
+  #root .app .actions .stepper input {
+    font-size: clamp(16px, 4.65vw, 20px);
+  }
+  #root .app header .brand {
+    min-height: 42px;
+  }
+  #root .app .arena .seat.front .seat-copy > span:not(.status),
+  #root .app .arena .seat.front .seat-copy .balance {
+    font-size: min(3.8vw, 17px, calc(36vw / var(--length)));
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) and (max-height: 645px) {
+  #root .welcome .showpiece {
+    width: min(108vw, 48dvh);
+  }
+  #root .welcome h1 {
+    font-size: min(11.5vw, 6dvh);
+  }
+  #root .welcome p {
+    max-width: 21em;
+  }
+  #root .app .hold.stacked .command {
+    line-height: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root .app[data-instant='false'] .seat.front {
+    transition:
+      box-shadow 0.2s ease,
+      border-color 0.22s;
+  }
+  #root .app[data-instant='false'] .seat.front:has(.decision[data-sizing='true']) {
+    border-color: #e5ba726e;
+    box-shadow:
+      inset 0 1px #fff1,
+      0 0 25px #dc973615;
+  }
+  #root .app[data-motion='all'] .stage::before,
+  #root .app[data-motion='win'] .stage::before {
+    animation: roomPulse 1.15s both;
+  }
+  #root .app[data-motion='raise'] .potLabel::before,
+  #root .app[data-motion='all'] .potLabel::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: -28% -80%;
+    background: radial-gradient(ellipse, #ffcb732e, transparent 68%);
+    animation: landGlow 0.42s 0.32s both;
+  }
+  #root .app[data-motion='all'] .potLabel::before {
+    animation-duration: 0.7s;
+    animation-delay: 0.49s;
+  }
+  #root .app[data-instant='false'] .controls:not(.editing) .chips button {
+    animation: seatChips 0.27s ease-out backwards;
+  }
+  #root .app[data-motion='all'][data-instant='false'] .controls .chips button {
+    animation: clearRack 0.5s 0.19s both;
+  }
+  #root .app[data-instant='false'] .controls .chips button:nth-child(2) {
+    animation-delay: 0.025s;
+  }
+  #root .app[data-instant='false'] .controls .chips button:nth-child(3) {
+    animation-delay: 0.05s;
+  }
+  #root .app[data-instant='false'] .controls .chips button:nth-child(4) {
+    animation-delay: 0.075s;
+  }
+  #root .app[data-instant='false'] .controls .chips button:nth-child(5) {
+    animation-delay: 0.1s;
+  }
+  @keyframes landGlow {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    35% {
+      opacity: 1;
+    }
+  }
+  @keyframes roomPulse {
+    0%,
+    100% {
+      opacity: 0.05;
+    }
+    45% {
+      opacity: 0.96;
+      box-shadow:
+        inset 0 0 80px #f3a73330,
+        0 0 19px #eba84933;
+    }
+  }
+  @keyframes clearRack {
+    to {
+      opacity: 0.08;
+      filter: brightness(0.4);
+    }
+  }
+  @keyframes seatChips {
+    from {
+      opacity: 0.35;
+      transform: translateY(7px);
+    }
+  }
+}
+
+#root .app .end.settled .actions {
+  margin: 0 auto;
+  gap: 8px;
+}
+#root .app .end.settled .actions button {
+  min-width: 0;
+}
+#root .app .end.settled .actions button:first-child svg {
+  width: 16px;
+}
+#root .receipt.sharedPrize {
+  gap: min(2cqh, 14px);
+}
+#root .receipt .payoutRows {
+  width: min(96%, 470px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 48cqh;
+  scrollbar-width: thin;
+}
+#root .payoutRows button {
+  display: flex;
+  gap: 11px;
+  text-align: left;
+  padding: 12px;
+  width: 100%;
+  border-radius: 19px;
+  background: var(--panel);
+  border: var(--rim);
+  margin: 5px 0;
+  font-weight: 700;
+}
+#root .payoutRows button > span {
+  overflow-wrap: anywhere;
+}
+#root .payoutRows b {
+  margin-left: auto;
+  color: var(--gold);
+}
+#root .payoutRows small {
+  display: block;
+  font-weight: 530;
+  margin-top: 4px;
+}
+#root .payoutRows img {
+  width: 43px;
+  height: 43px;
+}
+#root .app .front .profile .badge {
+  bottom: calc(50% - var(--hero) * 0.55);
+  left: -5px;
+}
+#root .app[data-avatars='false'] .front .profile .badge {
+  bottom: calc(50% - var(--hero) * 0.6);
+  left: calc(-1 * var(--hero) * 0.7);
+}
+#root .app .front.winner .profile .status {
+  color: var(--gold);
+}
+#root .app .stepper input {
+  font-variant-numeric: tabular-nums;
+}
+@media (orientation: portrait) and (max-width: 740px) {
+  #root .app .end.settled .actions > button {
+    gap: 4px;
+    font-size: min(3.65vw, 16px);
+  }
+  #root .app .tray .chips {
+    padding-top: 2px;
+  }
+  #root .app .tray .chips button {
+    width: min(18.8%, 8.6dvh);
+  }
+  #root .app .hold .holdHint {
+    opacity: 0.86;
+  }
+  #root .app .front .profile .badge {
+    font-size: 10px;
+  }
+  #root .app .matchOnly .actions {
+    grid-template-columns: 1fr 1.62fr;
+  }
+  #root .app .matchOnly .hold .command {
+    font-size: min(15cqw, 17px);
+  }
+  #root .app .matchOnly .lastCall:not(.stacked) .command {
+    font-size: min(10.1cqw, 18px);
+  }
+}
+@media (orientation: portrait) and (max-height: 710px) {
+  #root .app[data-focus='true']:not(:has(.winner:not(.front))) #pot:has(.pile) {
+    --size: 11.45cqh;
+  }
+  #root .app .receipt {
+    gap: 1.7cqh;
+  }
+  #root .app .receipt .laurel {
+    width: 17cqh;
+  }
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  #root .app .receipt.sharedPrize > svg {
+    display: none;
+  }
+  #root .app .end.settled .actions > button {
+    font-size: clamp(11px, 2vw, 14px);
+    gap: 2px;
+  }
+  #root .app .end.settled .actions > button svg {
+    display: none;
+  }
+  #root .app .receipt.sharedPrize .payoutRows {
+    max-height: 52cqh;
+  }
+  #root .app .payoutRows button {
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+  #root .app .payoutRows img {
+    width: 28px;
+    height: 28px;
+  }
+}

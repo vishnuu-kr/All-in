@@ -37,6 +37,8 @@ try {
   await btn('Add 100 chips').click()
   await btn('Add 500 chips').click()
   await shot('newDraft')
+  assert.match(await p.locator('.decision').innerText(), /700/)
+  assert.match(await p.locator('.betContext').innerText(), /Pay 700/)
   const draft = p.getByLabel('Bet total')
   assert.equal(await draft.inputValue(), '700')
   assert.match(await p.locator('.leftover').innerText(), /9,300/)

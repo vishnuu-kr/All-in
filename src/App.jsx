@@ -20,7 +20,7 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { format as fmt, streets, validAmount } from './game'
-import { Table, Controls, Chip, Face, position, ShowAvatars } from './Table'
+import { GameTable, Chip, Face, position, ShowAvatars } from './Table'
 import { initial, useTable } from './useTable'
 import { asset, audible, setAudio, prime, sound } from './sound'
 import './tokens.css'
@@ -29,6 +29,7 @@ import './studio.css'
 import './interaction.css'
 import { CardPicker, CardReport, Guide, Ranks } from './Cards'
 import { Lobby, usePrefs, usePage, useAwake } from './Lobby'
+import './room.css'
 
 function NumberField({ value, onChange, ...attrs }) {
   return (
@@ -75,7 +76,8 @@ function Setup({ t, prefs, change }) {
     })
   }
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="setupForm">
+      <div className="roomLabel">Table stakes</div>
       <div className="fields">
         <label>
           Starting stack
@@ -95,6 +97,27 @@ function Setup({ t, prefs, change }) {
           Big blind
           <NumberField value={big} onChange={setBig} />
         </label>
+      </div>
+      <div className="blindPresets" role="group" aria-label="Blind presets">
+        {[
+          [1, 2],
+          [5, 10],
+          [25, 50],
+          [50, 100],
+        ].map(([sb, bb]) => (
+          <button
+            key={sb}
+            type="button"
+            aria-pressed={+small === sb && +big === bb}
+            onClick={() => {
+              setSmall(sb)
+              setBig(bb)
+              sound('select')
+            }}
+          >
+            {sb} / {bb}
+          </button>
+        ))}
       </div>
       <details>
         <summary>
@@ -144,7 +167,7 @@ function Setup({ t, prefs, change }) {
           </button>
         </div>
       </div>
-      <p>Enter names clockwise. Tap D to choose the first dealer.</p>
+      <p>Seat players clockwise. Tap D to pick the first dealer.</p>
       {players.map((p, i) => (
         <div className="setupRow" key={i}>
           {prefs.avatars && (
@@ -264,10 +287,14 @@ function Results({ t, hide, enterCards }) {
   if (g.phase === 'done')
     return (
       <>
+        <div className="roomLabel">Hand #{g.hand} · Chips awarded</div>
         {g.wins.map(({ i, amount }) => (
           <div className="row" key={i}>
             <Face p={g.players[i]} />
-            {g.players[i].name}
+            <div>
+              {g.players[i].name}
+              <small style={{ display: 'block' }}>Stack {fmt(g.players[i].stack)}</small>
+            </div>
             <b className="push mint">+{fmt(amount)}</b>
           </div>
         ))}
@@ -446,6 +473,7 @@ function App() {
         className={page === 'table' ? 'app' : 'shell'}
         data-instant={prefs.instant}
         data-focus={!prefs.seats}
+        data-phase={g.phase}
         data-motion={t.transition?.type}
         aria-busy={!!t.transition}
         onPointerDownCapture={prime}
@@ -483,8 +511,8 @@ function App() {
                 </span>
               </div>
               <nav>
-                <button className="new" onClick={() => open('setup')}>
-                  <Plus size={17} /> New game
+                <button className="new" aria-label="New game" title="New game" onClick={() => open('setup')}>
+                  <Plus size={17} /> <span>New game</span>
                 </button>
                 <button
                   className="navIcon"
@@ -493,7 +521,10 @@ function App() {
                   onClick={() => open('players')}
                 >
                   <Users />
-                  <span>{g.players.length}</span>
+                  <span>
+                    {g.phase !== 'done' && <>{g.players.filter((p) => !p.fold).length} / </>}
+                    {g.players.length}
+                  </span>
                 </button>
                 <button
                   className="navIcon speaker"
@@ -508,13 +539,7 @@ function App() {
                 </button>
               </nav>
             </header>
-            <Table t={t} open={open} />
-            <Controls
-              key={t.session + '-' + g.hand + '-' + g.log.length + '-' + g.turn}
-              t={t}
-              open={open}
-              notify={notify}
-            />
+            <GameTable t={t} open={open} />
           </>
         )}
         {panel ? (

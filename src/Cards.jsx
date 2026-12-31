@@ -229,7 +229,10 @@ export function Ranks() {
       <p>Strongest first. Compare the best five cards. Equal hands split the pot, regardless of suit.</p>
       {examples.map(([cards, detail], i) => (
         <section key={cards}>
-          <h3>{categories.at(-1 - i)}</h3>
+          <h3>
+            <span className="rankNo">{String(i + 1).padStart(2, '0')}</span>
+            {categories.at(-1 - i)}
+          </h3>
           <Line cards={cards.split(' ')} />
           <small>{detail}</small>
         </section>
@@ -359,7 +362,7 @@ export function Guide() {
             ],
             [
               'All in',
-              'Tap All in or swipe the bar toward the pot to commit immediately. Undo reverses the last action.',
+              'Tap All in now or swipe the bar toward the pot to commit immediately. If calling uses your last chips, hold Call all-in instead. Undo reverses the last action.',
             ],
           ].map(([name, detail]) => (
             <div className="betLesson" key={name}>

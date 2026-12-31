@@ -4,7 +4,6 @@ import { Card } from './Cards'
 import { Board } from './Board'
 import React, { useRef, useState } from 'react'
 import {
-  Coins,
   X,
   Check,
   ChevronsUp,
@@ -64,12 +63,7 @@ const order = [0, 1, 2, 0, 3, 4, 0, 1, 2, 0, 3, 4]
 function Pot({ t, open }) {
   const { game: g, transition } = t
   const paying = transition?.type === 'win'
-  const done = g.phase === 'done'
-  const total = paying
-    ? sum(transition.before.players, 'paid')
-    : done
-      ? sum(g.wins, 'amount')
-      : sum(g.players, 'paid')
+  const total = paying ? sum(transition.before.players, 'paid') : sum(g.players, 'paid')
   const pile = transition ? addLayer(transition.pile, transition.arrivals) : pileFor(g)
   const max = pile.length
   const heights = [0, 0, 0, 0, 0]
@@ -77,7 +71,7 @@ function Pot({ t, open }) {
     <button
       id="pot"
       onClick={() => open(g.phase === 'betting' ? 'history' : 'result')}
-      aria-label={(done && !paying ? 'Awarded ' : 'Pot ') + fmt(total) + ', view details'}
+      aria-label={'Pot ' + fmt(total) + ', view details'}
     >
       {max > 0 && (
         <span className="pile" aria-hidden="true">
@@ -131,13 +125,9 @@ function Pot({ t, open }) {
           })}
         </span>
       )}
-      {done && !paying && (
-        <span className="medal" aria-hidden="true">
-          <Trophy strokeWidth={1.65} />
-        </span>
-      )}
+
       <span className="potLabel">
-        <span className="eyebrow">{done && !paying ? 'Awarded' : 'Pot'}</span>
+        <span className="eyebrow">Pot</span>
         <strong key={paying ? 'paying' : 'pot'} style={{ '--digits': fmt(total).length }}>
           {fmt(total)}
         </strong>
@@ -145,7 +135,7 @@ function Pot({ t, open }) {
     </button>
   )
 }
-function Seat({ g, i, n, open, transition }) {
+function Seat({ g, i, n, open, transition, draft }) {
   const p = g.players[i]
   const front = n === 0,
     role = position(g, i),
@@ -153,25 +143,21 @@ function Seat({ g, i, n, open, transition }) {
   const acting = g.turn === i
   const stack = win && transition ? transition.before.players[i].stack : p.stack
   const due = acting ? Math.min(p.stack, g.price - p.bet) : 0
-  const status = acting
-    ? due
-      ? due === p.stack
-        ? 'All-in call'
-        : fmt(due) + ' to call'
-      : 'Free to check'
-    : p.out
-      ? 'Out'
-      : p.fold
-        ? 'Folded'
-        : win
-          ? 'Winner'
-          : !p.stack && g.phase !== 'done'
-            ? 'All in'
-            : p.bet === 0 && p.action === 'Check'
-              ? 'Check'
-              : p.bet
-                ? '+' + fmt(p.bet)
-                : ''
+  const sizing = acting && draft != null
+  const decision = sizing ? fmt(+draft) : due ? fmt(due) : 'Free'
+  const status = p.out
+    ? 'Out'
+    : p.fold
+      ? 'Folded'
+      : win
+        ? 'Winner'
+        : !p.stack && g.phase !== 'done'
+          ? 'All in'
+          : p.bet === 0 && p.action === 'Check'
+            ? 'Check'
+            : p.bet
+              ? '+' + fmt(p.bet)
+              : ''
   return (
     <button
       className={
@@ -204,13 +190,17 @@ function Seat({ g, i, n, open, transition }) {
             {acting ? '’s turn' : ''}
           </b>
           <span>
-            {front && <Coins />}
+            {front && <span className="stackLabel">Stack</span>}
             <span className="balance">{fmt(stack)}</span>
           </span>
-          {front && status && (
-            <span className={'status' + (acting && due === p.stack ? ' atRisk' : '')}>{status}</span>
-          )}
+          {front && !acting && status && <span className="status">{status}</span>}
         </span>
+        {front && acting && (
+          <span className="decision" data-sizing={sizing} style={{ '--digits': decision.length }}>
+            <small>{sizing ? (g.price ? 'Raise to' : 'Bet') : due ? 'To call' : 'To check'}</small>
+            <strong>{decision}</strong>
+          </span>
+        )}
         {role && <em className={'badge ' + (g.dealer === i ? 'dealer' : '')}>{role}</em>}
       </span>
       {!front && status && <span className={'status ' + (p.bet && !p.fold ? 'posted' : '')}>{status}</span>}
@@ -245,6 +235,68 @@ function Announcement({ tx }) {
     </div>
   )
 }
+function Receipt({ g, open }) {
+  const w = g.wins[0],
+    p = g.players[w.i],
+    hand = g.showdown?.hands[w.i]
+  const avatars = React.useContext(ShowAvatars)
+  if (g.wins.length > 1) {
+    const awarded = fmt(sum(g.wins, 'amount'))
+    return (
+      <div className="receipt front sharedPrize" role="status">
+        <Trophy size={35} color="var(--gold)" />
+        <div className="receiptName">{g.pots.length > 1 ? 'Pots awarded' : 'Split pot'}</div>
+        <button id="pot" onClick={() => open('result')} aria-label={'Awarded ' + awarded + ', view details'}>
+          <strong style={{ '--digits': awarded.length }}>{awarded}</strong>
+          <span>Chips awarded</span>
+        </button>
+        <div className="payoutRows">
+          {g.wins.map(({ i, amount }) => (
+            <button className="winner" key={i} onClick={() => open('result')}>
+              <Face p={g.players[i]} />
+              <span>
+                {g.players[i].name}
+                <small>
+                  Stack <span className="balance">{fmt(g.players[i].stack)}</span>
+                </small>
+              </span>
+              <b>+{fmt(amount)}</b>
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="receipt front" role="status">
+      <div className="laurel">{avatars ? <Face p={p} /> : <Trophy />}</div>
+      <div className="receiptName">{p.name} wins</div>
+      <button
+        id="pot"
+        aria-label={'Awarded ' + fmt(w.amount) + ', view details'}
+        onClick={() => open('result')}
+      >
+        <strong style={{ '--digits': fmt(w.amount).length }}>{fmt(w.amount)}</strong>
+        <span>Chips awarded</span>
+      </button>
+      {hand && (
+        <>
+          <div className="board winningFive" aria-label="Winning five cards">
+            {hand.cards.map((card, i) => (
+              <span key={card} style={{ '--i': i }}>
+                <Card card={card} />
+              </span>
+            ))}
+          </div>
+          <div className="roomLabel">{hand.name}</div>
+        </>
+      )}
+      <button className="finalStack" onClick={() => open('players')}>
+        New stack <b className="balance">{fmt(p.stack)}</b>
+      </button>
+    </div>
+  )
+}
 // Keep seats clockwise, filling the six visible places with players still in the hand first.
 function visibleSeats(players, anchor) {
   const live = [],
@@ -257,7 +309,28 @@ function visibleSeats(players, anchor) {
   if (live.length > 5) return [0, live[0], live[1], live[Math.floor(live.length / 2)], ...live.slice(-2)]
   return [0, ...live, ...away.slice(0, 5 - live.length)].sort((a, b) => a - b)
 }
-export function Table({ t, open }) {
+export function GameTable({ t, open }) {
+  // Only the current hand and seat can own a draft. Keep the table mounted through the flight.
+  const { game: g } = t
+  const [draft, setDraft] = useState(null)
+  React.useEffect(() => {
+    setDraft(null)
+  }, [g])
+  const amount = draft?.game === g ? draft.value : null
+  return (
+    <>
+      <Table t={t} open={open} draft={amount} />
+      <Controls
+        key={t.session + '-' + g.hand + '-' + g.log.length + '-' + g.turn}
+        t={t}
+        open={open}
+        amount={amount}
+        setAmount={(value) => setDraft(value == null ? null : { game: g, value })}
+      />
+    </>
+  )
+}
+function Table({ t, open, draft }) {
   const { game: g, event } = t
   const count = g.players.length
   const anchor = g.turn >= 0 ? g.turn : (g.wins[0]?.i ?? g.players.findIndex((p) => !p.fold))
@@ -273,6 +346,12 @@ export function Table({ t, open }) {
   }
   const ref = useRef()
   useMotion(ref, event, g, t.transition)
+  if (g.phase === 'done' && !t.transition)
+    return (
+      <main className="stage" ref={ref}>
+        <Receipt g={g} open={open} />
+      </main>
+    )
   return (
     <main className="stage" ref={ref}>
       <div className="arena" data-count={offsets.length}>
@@ -281,7 +360,7 @@ export function Table({ t, open }) {
         {t.transition && <Announcement key={t.transition.type} tx={t.transition} />}
         {offsets.map((offset, n) => {
           const i = (offset + anchor) % count
-          return <Seat key={i} i={i} g={g} n={n} open={open} transition={t.transition} />
+          return <Seat key={i} i={i} g={g} n={n} open={open} transition={t.transition} draft={draft} />
         })}
         {count > 6 && (
           <button className="more" onClick={() => open('players')}>
@@ -295,35 +374,22 @@ export function Table({ t, open }) {
 function Finish({ t, open }) {
   const { game: g, canUndo, undo, act } = t
   const done = g.phase === 'done',
-    winner = g.wins[0],
     ready = g.players.filter((p) => p.stack > 0).length > 1
   return (
-    <section className="controls end" inert={!!t.transition}>
-      <div>
-        <Trophy />
-        <h2>
-          {done
-            ? g.wins.length > 1
-              ? g.pots.length > 1
-                ? 'Pots awarded'
-                : 'Pot split'
-              : g.players[winner.i].name + ' wins ' + fmt(winner.amount)
-            : 'Showdown'}
-        </h2>
-      </div>
-      <small>
-        {done ? (
-          g.showdown ? (
-            g.showdown.hands[winner.i].name + ' · ' + (g.pots.length > 1 ? 'Main pot' : 'Best hand')
-          ) : (
-            'Hand #' + g.hand + ' complete'
-          )
-        ) : (
-          <button className="findWinner" onClick={() => open('cards')}>
-            Enter cards to find the winner <ChevronRight size={15} />
-          </button>
-        )}
-      </small>
+    <section className={'controls end' + (done ? ' settled' : '')} inert={!!t.transition}>
+      {!done && (
+        <>
+          <div>
+            <Trophy />
+            <h2>Showdown</h2>
+          </div>
+          <small>
+            <button className="findWinner" onClick={() => open('cards')}>
+              Enter cards to find the winner <ChevronRight size={15} />
+            </button>
+          </small>
+        </>
+      )}
       <div className="actions">
         <button disabled={!canUndo} onClick={undo}>
           <Undo2 />
@@ -342,9 +408,8 @@ function Finish({ t, open }) {
   )
 }
 
-export function Controls({ t, open }) {
+function Controls({ t, open, amount, setAmount }) {
   const { game: g, act, undo, canUndo } = t
-  const [amount, setAmount] = useState(null)
   const [colors, setColors] = useState([])
   const [counts, setCounts] = useState({})
   const [draftSteps, setDraftSteps] = useState([])
@@ -353,9 +418,9 @@ export function Controls({ t, open }) {
   const verb = g.price ? 'Raise' : 'Bet'
   const editing = amount !== null
   const valid = Number.isSafeInteger(+amount) && +amount >= min && +amount <= max
-  const allIn = (origins) =>
-    act(canRaise ? { type: 'raise', amount: max, origins } : { type: 'match', origins })
-  const allAllowed = canRaise || call === p?.stack
+  const allIn = (origins) => {
+    if (canRaise) act({ type: 'raise', amount: max, origins })
+  }
   const target = (i) => Math.min(max, (editing ? +amount : g.price) + g.chips[i])
   const rack = useRack({
     busy: !!t.transition,
@@ -436,7 +501,7 @@ export function Controls({ t, open }) {
   const totalAmount = fmt(valid ? +amount : +amount < min ? min : max)
   return (
     <section
-      className={'controls' + (editing ? ' editing' : '')}
+      className={'controls' + (editing ? ' editing' : '') + (!canRaise ? ' matchOnly' : '')}
       inert={!!t.transition}
       aria-label={p.name + '’s turn'}
     >
@@ -450,40 +515,58 @@ export function Controls({ t, open }) {
           {editing ? <RotateCcw /> : <Undo2 />}
           <span>{editing ? 'Clear' : 'Undo'}</span>
         </button>
-        <div className="chips">
-          {canRaise && !editing && (
-            <span aria-hidden="true" className="pushHint">
-              <ChevronsUp size={14} />
-              Push a chip to bet
-            </span>
+        <div className="betContext" aria-live="polite">
+          {editing ? (
+            valid ? (
+              <>
+                <b>Pay {fmt(+amount - p.bet)}</b>
+                <span className="leftover">{fmt(max - Number(amount))} left</span>
+              </>
+            ) : (
+              <b>
+                {+amount < min ? 'Minimum ' : 'Maximum '}
+                {totalAmount}
+              </b>
+            )
+          ) : canRaise ? (
+            <span>Tap to add · Push to bet</span>
+          ) : (
+            <b>{call === p.stack ? 'Calling uses your full stack' : 'Raising is closed'}</b>
           )}
-          {g.chips.map((v, i) => (
-            <button
-              key={v}
-              aria-label={'Add ' + fmt(v) + ' chips'}
-              title={'Tap to add ' + fmt(v) + ' or push toward the pot to bet'}
-              disabled={!canRaise || (editing && +amount === max)}
-              {...rack(i)}
-              data-selected={!!counts[i] || undefined}
-            >
-              <Chip i={i} value={v} count={[5, 7, 5, 6, 8][i]} />
-              {!!counts[i] && (
-                <span key={counts[i]} className="times">
-                  ×{counts[i]}
-                </span>
-              )}
-            </button>
-          ))}
         </div>
-        <button
-          className="side all"
-          aria-label="All in"
-          disabled={!canRaise && call < p.stack}
-          onClick={() => allIn()}
-        >
-          <Zap fill="currentColor" />
-          <span>All in</span>
-        </button>
+        {canRaise && (
+          <div className="chips">
+            {g.chips.map((v, i) => (
+              <button
+                key={v}
+                aria-label={'Add ' + fmt(v) + ' chips'}
+                title={'Tap to add ' + fmt(v) + ' or push toward the pot to bet'}
+                disabled={!canRaise || (editing && +amount === max)}
+                {...rack(i)}
+                data-selected={!!counts[i] || undefined}
+              >
+                <Chip i={i} value={v} count={[5, 7, 5, 6, 8][i]} />
+                {!!counts[i] && (
+                  <span key={counts[i]} className="times">
+                    ×{counts[i]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        {canRaise && (
+          <button
+            className="side all"
+            aria-label="All in"
+            title="Commit your entire stack immediately"
+            aria-description="Immediately commits your entire stack"
+            onClick={() => allIn()}
+          >
+            <Zap fill="currentColor" />
+            <span>All in now</span>
+          </button>
+        )}
       </div>
       {editing ? (
         <div className="betTools" aria-label="Bet shortcuts">
@@ -501,6 +584,7 @@ export function Controls({ t, open }) {
               <button
                 key={label}
                 type="button"
+                aria-pressed={+amount === value}
                 title={label + ' · ' + fmt(value)}
                 onClick={() => {
                   adjust(value)
@@ -516,28 +600,17 @@ export function Controls({ t, open }) {
             All in
           </div>
         </div>
-      ) : (
-        <div
-          className="swipe"
-          aria-hidden="true"
-          {...(allAllowed ? rack(null) : {})}
-          data-disabled={!allAllowed}
-        >
+      ) : canRaise ? (
+        <div className="swipe" aria-hidden="true" {...rack(null)}>
           <i />
           <ChevronsUp size={16} />
           <span>
-            {allAllowed ? (
-              <>
-                <span className="up">Swipe up</span>
-                <span className="left">Swipe left</span> for all in
-              </>
-            ) : (
-              'Hold an action'
-            )}
+            <span className="up">Swipe up</span>
+            <span className="left">Swipe left</span> here for all in
           </span>
           <i />
         </div>
-      )}
+      ) : null}
       {editing ? (
         <div className="actions edit">
           <div className="stepper">
@@ -569,10 +642,10 @@ export function Controls({ t, open }) {
             onCommit={submit}
             label={totalVerb + ' ' + totalAmount}
             amount={totalAmount}
-            remaining={valid ? fmt(max - Number(amount)) : null}
           >
             <ChevronsUp />
             {totalVerb}
+            {valid && +amount !== max && g.price > 0 ? ' to' : ''}
           </Hold>
         </div>
       ) : (
@@ -584,11 +657,11 @@ export function Controls({ t, open }) {
           <Hold
             className={'call' + (call === p.stack ? ' lastCall' : '')}
             amount={call ? fmt(call) : null}
-            label={call ? 'Call ' + fmt(call) : 'Check'}
+            label={call === p.stack ? 'Call all-in ' + fmt(call) : call ? 'Call ' + fmt(call) : 'Check'}
             onCommit={() => act({ type: 'match' })}
           >
             <Check />
-            {call ? 'Call' : 'Check'}
+            {call === p.stack ? 'Call all-in' : call ? 'Call' : 'Check'}
           </Hold>
           {canRaise && (
             <Hold
@@ -602,7 +675,7 @@ export function Controls({ t, open }) {
               onCommit={submit}
             >
               <ChevronsUp />
-              {min === max ? 'All in' : verb}
+              {min === max ? 'All in' : g.price ? 'Raise to' : verb}
             </Hold>
           )}
         </div>

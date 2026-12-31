@@ -9,7 +9,7 @@ const buzz = (ms) => {
 const holdTime = 480
 
 // Pointer and keyboard holds use one timer and one cancellation path.
-export function Hold({ children, label, className, disabled, onCommit, onTap, remaining, amount }) {
+export function Hold({ children, label, className, disabled, onCommit, onTap, amount }) {
   const ref = useRef()
   const pending = useRef()
   function cancel() {
@@ -59,8 +59,10 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, re
     if (elapsed >= holdTime) return current.commit()
     cancel()
     if (onTap && elapsed < 250) onTap()
-    else if (!reduced())
+    else if (!reduced()) {
+      sound('remove')
       current.el.animate([{ scale: '0.965' }, { scale: '1.025' }, { scale: '1' }], { duration: 180 })
+    }
   }
   const digits = amount?.length || 0
   const long = digits >= 5
@@ -114,8 +116,7 @@ export function Hold({ children, label, className, disabled, onCommit, onTap, re
       </span>
       <span className="holdHint" aria-hidden="true">
         <i />
-        Hold
-        {remaining != null && <span className="leftover">· {remaining} left</span>}
+        <span>Hold to confirm</span>
       </span>
     </button>
   )

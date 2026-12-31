@@ -104,6 +104,7 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
   const local = location.protocol === 'file:'
   return (
     <>
+      <div className="roomLabel">Sound &amp; feedback</div>
       <div className="surfaceBox">
         <Setting
           title="Sound effects"
@@ -130,6 +131,9 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
             <output>{volume}%</output>
           </label>
         )}
+      </div>
+      <div className="roomLabel">At the table</div>
+      <div className="surfaceBox">
         <Setting
           title="Show avatars"
           checked={prefs.avatars}
@@ -159,6 +163,9 @@ function Settings({ prefs, change, enabled, toggle, open, install }) {
             detail="Only while the table is open"
           />
         )}
+      </div>
+      <div className="roomLabel">Learn to play</div>
+      <div className="surfaceBox">
         <button className="pref" onClick={() => open('rules')}>
           <span>
             How to play<small>Betting, gestures and payouts</small>
@@ -227,14 +234,18 @@ function Activity({ game }) {
           Export log
         </button>
       </div>
-      <div className="surfaceBox">
+      <div className="surfaceBox timeline">
         {rows.map((entry, i) => (
-          <div className="activityRow" key={i}>
-            <small>
-              #{entry.hand} · {streets[entry.street]}
-            </small>
-            <span>{entry.text}</span>
-          </div>
+          <React.Fragment key={i}>
+            {(entry.hand !== rows[i - 1]?.hand || entry.street !== rows[i - 1]?.street) && (
+              <div className="roomLabel">
+                Hand #{entry.hand} · {streets[entry.street]}
+              </div>
+            )}
+            <div className="activityRow" data-win={entry.text.includes(' wins ')}>
+              <span>{entry.text}</span>
+            </div>
+          </React.Fragment>
         ))}
       </div>
     </>
@@ -256,13 +267,17 @@ function Standings({ game }) {
           </div>
         ))}
       </div>
-      <div className="surfaceBox">
+      <div className="roomLabel">Chip standings</div>
+      <div className="surfaceBox scoreboard">
         {seats.map((p, i) => (
           <div className="rankRow" key={p.i}>
             <small>{i + 1}</small>
             <Face p={p} />
             <span>
               {p.name}
+              <span className="stackTrack" aria-hidden="true">
+                <i style={{ width: (100 * p.stack) / Math.max(1, seats[0].stack) + '%' }} />
+              </span>
               <small>
                 {p.handsWon || 0} {p.handsWon === 1 ? 'hand' : 'hands'} won
               </small>
@@ -290,6 +305,9 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
   const g = t.game
   const home = page === 'home',
     saved = t.saved
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [page])
   const title = links.find(([key]) => key === page)?.[1]
   return (
     <div className={'lobby ' + (home ? 'landing' : 'subpage')}>
@@ -310,6 +328,9 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
       {home ? (
         <main className="welcome">
           <div className="showpiece">
+            <div className="heroArc" aria-hidden="true">
+              <span>♠</span>
+            </div>
             <img src={asset('/hero.webp')} alt="Stacks of colored poker chips" />
             <i />
             <i />
@@ -318,12 +339,20 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
             <i />
           </div>
           <section>
-            <div className="kicker">No-limit Texas Hold’em</div>
-            <h1>
-              Real cards.
-              <br />
-              <em>Virtual chips.</em>
-            </h1>
+            <div className="kicker">{saved ? 'Saved on this device' : 'No-limit Texas Hold’em'}</div>
+            {saved ? (
+              <h1>
+                Back to
+                <br />
+                <em>the table.</em>
+              </h1>
+            ) : (
+              <h1>
+                Real cards.
+                <br />
+                <em>Virtual chips.</em>
+              </h1>
+            )}
             {saved ? (
               <div className="resumeLine">
                 <Users size={16} />
@@ -331,7 +360,7 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
                 {g.phase === 'done' ? 'Complete' : g.phase === 'showdown' ? 'Showdown' : streets[g.street]}
               </div>
             ) : (
-              <p>Pass one phone around the table. Play with your own deck, even offline.</p>
+              <p>Deal your own cards and pass the phone to bet. Works offline.</p>
             )}
             <div className="startButtons">
               <button className="primary" onClick={saved ? play : () => open('setup')}>
@@ -355,6 +384,9 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
         </main>
       ) : (
         <main key={page} className="lobbyPage">
+          <div className="roomLabel">
+            {page === 'settings' ? 'All In' : saved ? 'Current session' : 'Your table'}
+          </div>
           <div className="pageTitle">
             <h1>{title}</h1>
             {saved && (

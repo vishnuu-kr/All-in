@@ -177,7 +177,7 @@ function fly(node, source, landing, duration, delay, mode, index, accent = false
     Math.min(innerHeight * 0.16, (distance * 0.18 + 15) * (big ? 1.25 : mode === 'raise' ? 1 : 0.75)) *
     (0.74 + phase * 0.4)
   const spread = Math.min(innerWidth * 0.19, distance * 0.25) * (big ? 1 : mode === 'raise' ? 0.64 : 0.3)
-  const turn = (big ? 110 : 56) * sign * (0.65 + phase)
+  const turn = (big ? 142 : 64) * sign * (0.65 + phase)
   const stamp = node.style.transform
   const baseSize = node.offsetWidth || 48
   const ratio = Math.min(1.85, (source.size || baseSize) / baseSize)
@@ -201,7 +201,7 @@ function fly(node, source, landing, duration, delay, mode, index, accent = false
       (big && index % 5 === 0 ? 360 * sign * u : turn * arc) +
       sign * bounce * 5
     const tilt = Math.sin(2 * Math.PI * u) * (big ? 43 : 25)
-    const scale = (payout ? 1 - 0.75 * u * u : 1 + (ratio - 1) * (1 - u)) + arc * (big ? 0.24 : 0.135)
+    const scale = (payout ? 1 - 0.75 * u * u : 1 + (ratio - 1) * (1 - u)) + arc * (big ? 0.33 : 0.155)
     return {
       transform:
         `translate3d(${x}px,${y}px,0) perspective(380px) rotateX(${tilt}deg) rotateY(${sign * arc * 23}deg) rotate(${roll}deg) scale(${scale}) ${stamp}`.trim(),
@@ -256,7 +256,8 @@ function transfer(root, tx) {
     const seen = new Set()
     for (const w of wins) {
       const seat = root.querySelector('[data-seat="' + w.i + '"]')
-      const dest = seat?.querySelector('.balance') || root.querySelector('.more')
+      const dest =
+        seat?.querySelector('.face') || seat?.querySelector('.balance') || root.querySelector('.more')
       const point = midpoint(dest)
       targets.push(point)
       const balance = seat?.querySelector('.balance')
@@ -344,6 +345,30 @@ function transfer(root, tx) {
     }
     impact(center, big, intro + duration * 0.8)
     if (tx.type === 'raise') flash(center, end - 134, false)
+    // Ripple the settled chips outward from the impact point without moving the flight targets.
+    const settled = chips.slice(0, retained)
+    const contacts = settled.map(midpoint)
+    settled.forEach((chip, i) => {
+      const dx = contacts[i].x - center.x,
+        dy = contacts[i].y - center.y
+      const delay = intro + duration * 0.8 + Math.min(80, Math.hypot(dx, dy) * 0.65)
+      const lift = (all ? 5 : tx.type === 'raise' ? 2.3 : 1.2) * (1 + Number(chip.dataset.layer) * 0.05)
+      animations.unshift(
+        chip.animate(
+          [
+            { transform: 'translateY(0)' },
+            {
+              transform:
+                'translate(' + dx * 0.028 + 'px,' + -lift + 'px) rotate(' + Math.sign(dx) * 1.6 + 'deg)',
+              offset: 0.3,
+            },
+            { transform: 'translateY(1px)', offset: 0.72 },
+            { transform: chip.style.transform },
+          ],
+          { duration: all ? 260 : 150, delay },
+        ),
+      )
+    })
     if (all) {
       impact(center, true, end - 95)
       pot.parentElement.animate(
@@ -377,6 +402,7 @@ function transfer(root, tx) {
   frame = requestAnimationFrame(tick)
   const hit = setTimeout(
     () => {
+      if (big && !document.hidden) navigator.vibrate?.(win ? [22, 40, 12] : 22)
       sound(big ? 'impact' : tx.type === 'raise' ? 'raiseLand' : 'land')
       const node = win ? actor.querySelector('.profile') : pot
       node.animate(
@@ -434,7 +460,8 @@ export function useMotion(ref, event, game, transition) {
     // A new action can arrive before the previous rotation settles.
     for (const el of slots) for (const animation of el.getAnimations()) animation.cancel()
     if (event?.type === 'undo' || event?.type === 'deal')
-      for (const el of document.querySelectorAll('.wave,.embers,.knock,.landingLight,.prizeShower')) el.remove()
+      for (const el of document.querySelectorAll('.wave,.embers,.knock,.landingLight,.prizeShower'))
+        el.remove()
     const order = slots.map((n) => n.dataset.seat)
     const before = previous.current
     previous.current = order
