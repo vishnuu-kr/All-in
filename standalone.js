@@ -14,17 +14,17 @@ for (const file of readdirSync('dist')) {
   if (mime) assets['/' + file] = 'data:' + mime + ';base64,' + readFileSync('dist/' + file).toString('base64')
 }
 const html = read('index.html')
-  .replace(/<link[^>]*rel="manifest"[^>]*>/g, '')
+  .replace(/<link[^>]*rel="(?:manifest|apple-touch-startup-image)"[^>]*>/g, '')
   .replace(
     /<link[^>]*href="\.\/(assets\/[^"]+\.css)"[^>]*>/g,
     (_, name) => '<style>' + read(name) + '</style>',
   )
-  .replace(/(href="|url\(["']?)(?:\.\.?)(\/[^"'\)]+)/g, (match, prefix, path) =>
+  .replace(/(src="|href="|url\(["']?)(?:\.\.?)(\/[^"'\)]+)/g, (match, prefix, path) =>
     assets[path] ? prefix + assets[path] : match,
   )
   .replace(/<script[^>]*src="\.\/(assets\/[^"]+\.js)"[^>]*><\/script>/g, (_, name) => {
     const data = Object.fromEntries(
-      Object.entries(assets).filter(([k]) => /^\/(face|pot|rack|mark|hero)/.test(k) || k.endsWith('.wav')),
+      Object.entries(assets).filter(([k]) => /^\/(face|pot|rack|mark|hero|launch)/.test(k) || k.endsWith('.wav')),
     )
     return (
       '<script type="module">window.tableAssets=' +

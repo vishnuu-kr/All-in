@@ -45,6 +45,7 @@ import { setLocale, modes, potName as potTitle } from './game'
 import './finish.css'
 import './club.css'
 import './duo.css'
+import './home.css'
 
 const validField = (v) => wholeChips(v) && validAmount(+v)
 function NumberField({ value, onChange, ...attrs }) {
@@ -929,12 +930,13 @@ function App() {
   if (!t.ready)
     return (
       <div className="splash">
-        <img src={asset('/mark.svg')} alt="Opening All In" />
+        <img src={asset('/launch.webp')} width="1024" height="1024" alt="Opening All In" />
       </div>
     )
   if (t.readOnly)
     return (
       <div className="splash">
+        <img className="lockIcon" src={asset('/mark.png')} alt="All In" />
         <h2>Table open in another tab</h2>
         <p>Switch here to continue with the latest saved game.</p>
         <button className="primary" onClick={t.takeover}>
@@ -999,7 +1001,7 @@ function App() {
           <>
             <header>
               <button className="brand" aria-label="Home" onClick={() => go('home')}>
-                <img src={asset('/mark.svg')} alt="" />
+                <img src={asset('/mark.png')} alt="" />
                 All In
               </button>
               <div

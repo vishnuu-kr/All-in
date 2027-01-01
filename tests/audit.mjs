@@ -153,7 +153,7 @@ try {
   })
   await p.reload()
   await btn('New game').waitFor()
-  assert.match(await p.locator('.kicker').first().innerText(), /Save unavailable/i)
+  assert.match(await p.getByRole('alert').innerText(), /Save unavailable/i)
   assert.deepEqual(errors, [])
   console.log(engine.name(), 'mobile audit passed')
 } finally {

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readdirSync, writeFileSync } from 'node:fs'
+import { writeStartupImages } from './design/startup.mjs'
 const version = Date.now().toString(36)
 export default defineConfig({
   base: './',
@@ -10,10 +11,12 @@ export default defineConfig({
     {
       name: 'offline-table',
       apply: 'build',
-      closeBundle() {
+      async closeBundle() {
         const files = readdirSync('dist', { recursive: true, withFileTypes: true })
-          .filter((d) => d.isFile() && d.name !== 'sw.js')
+          .filter((d) => d.isFile() && d.name !== 'sw.js' && !d.name.startsWith('launch-'))
           .map((d) => './' + (d.parentPath.endsWith('assets') ? 'assets/' : '') + d.name)
+        // Avoid precaching dozens of other devices' launch images on each phone.
+        await writeStartupImages()
         writeFileSync(
           'dist/sw.js',
           `

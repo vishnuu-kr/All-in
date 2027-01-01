@@ -16,7 +16,9 @@ if (process.argv.includes('layers')) {
   }
   process.exit(0)
 }
-for (const name of readdirSync('.qa/renders').filter((n) => n.endsWith('.png'))) {
+for (const name of readdirSync('.qa/renders').filter(
+  (n) => n.endsWith('.png') && !['opening.png', 'hero.png', 'seal.png'].includes(n),
+)) {
   const img = sharp('.qa/renders/' + name)
   if (name.startsWith('rack')) img.trim({ threshold: 4 })
   console.log(

@@ -11,17 +11,9 @@
   height: 1px;
   overflow: hidden;
 }
-.splash {
-  display: grid;
-  min-height: 100dvh;
-  justify-items: center;
-  align-content: center;
-  text-align: center;
-  background: radial-gradient(ellipse at 50% 46%, #181924, transparent 65%), #030305;
+.splash:has(.lockIcon) {
+  gap: 12px;
   padding: 24px;
-}
-.splash img {
-  width: 58px;
 }
 .splash button {
   min-height: 54px;
@@ -47,37 +39,7 @@
   color: var(--gold);
   font-weight: 700;
 }
-.launchMeta {
-  margin: 14px 0;
-  color: var(--cool);
-  font-size: 14px;
-  font-weight: 550;
-  overflow-wrap: anywhere;
-}
-.launchMeta .lit {
-  color: #81e5c2;
-}
-#root .lobby .kicker {
-  font-size: 12px;
-  letter-spacing: 0.12em;
-}
 #root .lobby .tabs button {
-  font-size: 13px;
-}
-#root .lobby .welcome h1 em {
-  background: linear-gradient(160deg, #fff8e6 5%, #ffdc99 56%, #eeac67);
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
-#root .lobby .welcome h1 {
-  letter-spacing: -0.055em;
-}
-#root .lobby .welcome p {
-  font-size: clamp(14px, 3.85vw, 17px);
-  line-height: 1.48;
-}
-#root .lobby .startButtons .secondary span {
   font-size: 13px;
 }
 #root .lobbyPage .pref small {
@@ -504,21 +466,7 @@
 #root .app .controls .hold.primary .command .amount {
   line-height: 1.06;
 }
-@media (orientation: portrait) and (max-height: 760px) {
-  #root .lobby .welcome p {
-    margin: 7px auto;
-  }
-  #root .lobby .launchMeta {
-    margin: 7px auto 12px;
-  }
-  #root .lobby .showpiece {
-    width: min(104vw, 47dvh);
-  }
-}
 @media (orientation: landscape) and (max-height: 570px) {
-  #root .lobby.landing .launchMeta {
-    display: none;
-  }
   #root .lobby .tabs button {
     min-height: 44px;
   }
@@ -604,7 +552,6 @@
 #root .app .controls .actions .hold.primary[data-armed] {
   box-shadow: 0 0 18px #ffcc6670;
 }
-#root .lobby .startButtons .primary,
 #root .sheet footer .primary {
   background-image: linear-gradient(152deg, #ffedc6, #ffdc9d 55%, #ebbb70);
 }

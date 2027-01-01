@@ -1,4 +1,3 @@
-import { modes } from './game'
 import { Replay, Status } from './Session'
 import { stakesFor } from './stakes'
 import React, { useState, useEffect } from 'react'
@@ -15,7 +14,7 @@ import {
   ChevronRight,
   Trophy,
   Download,
-  Users,
+  Zap,
   Layers,
   CircleHelp,
   SquareArrowOutUpRight,
@@ -531,14 +530,20 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [page])
+  const quick = stakesFor(10000, prefs.depth)
   const title = links.find(([key]) => key === page)?.[1]
   return (
     <div className={'lobby ' + (home ? 'landing' : 'subpage')}>
       <header>
         <button className="brand" onClick={() => go('home')}>
-          <img src={asset('/mark.svg')} alt="" />
+          <img src={asset('/mark.png')} alt="" />
           All In
         </button>
+        {home && (
+          <span className={'availability' + (t.offline.ready ? ' ready' : '')}>
+            {t.offline.ready ? 'Ready offline' : 'Local play'}
+          </span>
+        )}
         <nav>
           <button className="icon" aria-label={enabled ? 'Mute sounds' : 'Enable sounds'} onClick={toggle}>
             {enabled ? <Volume2 /> : <VolumeX />}
@@ -550,59 +555,38 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
       </header>
       {home ? (
         <main className="welcome">
-          <div className="showpiece">
-            <div className="heroArc" aria-hidden="true">
-              <span>♠</span>
+          <div className="showpiece" aria-hidden="true">
+            <div className="stillLife">
+              <img src={asset('/hero.webp')} alt="" fetchPriority="high" width="1800" height="1260" />
             </div>
-            <img src={asset('/hero.webp')} alt="Stacks of colored poker chips" />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
           </div>
           <section>
-            <div className="kicker">
-              {t.storageWarning || (saved ? modes[g.rules?.mode || 'holdem'] : 'Pass & play poker')}
-            </div>
+            <h1>
+              {saved ? 'Back to' : 'Real cards.'}
+              <br />
+              <em>{saved ? 'the table.' : 'Virtual chips.'}</em>
+            </h1>
             {saved ? (
-              <h1>
-                Back to
-                <br />
-                <em>the table.</em>
-              </h1>
+              <p className="resumeLine">
+                <span>{g.players.length} players</span>
+                {g.phase === 'counter' ? (
+                  <span>Chip counter</span>
+                ) : (
+                  <>
+                    <span>Hand #{g.hand}</span>
+                    <span>
+                      {g.phase === 'done'
+                        ? 'Complete'
+                        : g.phase === 'showdown'
+                          ? 'Showdown'
+                          : streets[g.street]}
+                    </span>
+                  </>
+                )}
+              </p>
             ) : (
-              <h1>
-                Real cards.
-                <br />
-                <em>Virtual chips.</em>
-              </h1>
+              <p>Pass one phone around the table to bet.</p>
             )}
-            {saved ? (
-              <div className="resumeLine">
-                <Users size={16} />
-                {g.players.length} players <span /> Hand #{g.hand} <span />
-                {g.phase === 'counter'
-                  ? 'Counter'
-                  : g.phase === 'done'
-                    ? 'Complete'
-                    : g.phase === 'showdown'
-                      ? 'Showdown'
-                      : streets[g.street]}
-              </div>
-            ) : (
-              <p>Deal real cards and pass one phone to bet.</p>
-            )}
-            <div className="launchMeta">
-              <span className={t.offline.ready ? 'lit' : ''}>
-                {t.offline.ready ? 'Ready offline' : 'Local play'}
-              </span>
-              {saved && g.turn >= 0
-                ? ' · ' + g.players[g.turn].name + ' to act'
-                : saved
-                  ? ' · Saved on this device'
-                  : ' · No account needed'}
-            </div>
             <div className="startButtons">
               <button className="primary" onClick={saved ? play : () => open('setup')}>
                 {saved ? 'Resume game' : 'New game'}
@@ -616,10 +600,10 @@ export function Lobby({ page, go, t, open, enabled, toggle, prefs, change, insta
                   </>
                 ) : (
                   <>
-                    Quick play{' '}
+                    <Zap size={17} />
+                    Quick play
                     <span>
-                      · 6 seats · {fmt(stakesFor(10000, prefs.depth).small)}/
-                      {fmt(stakesFor(10000, prefs.depth).big)}
+                      6 players · {fmt(quick.small)}/{fmt(quick.big)}
                     </span>
                   </>
                 )}

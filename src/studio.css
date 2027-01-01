@@ -9,7 +9,8 @@
   letter-spacing: -0.055em;
 }
 .brand img {
-  filter: drop-shadow(0 2px 7px #d3862526);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 2px 4px #0006);
 }
 .info {
   font-variant-numeric: tabular-nums;

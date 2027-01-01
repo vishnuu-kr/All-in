@@ -5,13 +5,33 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>All In · Virtual Poker Chips</title>
     <meta name="theme-color" content="#000000" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="All In" />
     <link rel="manifest" href="/app.webmanifest" />
-    <link rel="icon" href="/mark.svg" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="128x128" href="/mark.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <style>
+      .splash {
+        display: grid;
+        min-height: 100vh;
+        min-height: 100dvh;
+        place-content: center;
+        justify-items: center;
+        text-align: center;
+        background: #000;
+      }
+      .splash img { width: min(360px, 96vmin); height: auto; }
+      .splash .lockIcon { width: 84px; }
+    </style>
   </head>
   <body style="margin: 0; background: #000000">
-    <div id="root"></div>
+    <div id="root">
+      <div class="splash">
+        <img src="/launch.webp" width="1024" height="1024" fetchpriority="high" alt="Opening All In" />
+      </div>
+    </div>
     <script type="module" src="/src/App.jsx"></script>
   </body>
 </html>

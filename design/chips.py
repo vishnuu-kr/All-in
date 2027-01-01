@@ -102,7 +102,7 @@ def render(file,w,h):
 def stack(i,x,y,n,rot=0,stamp=True):
  return [chip(i,x,y,j*H,rot if j==n-1 else random.uniform(0,360),stamp and j==n-1) for j in range(n)]
 random.seed(26)
-if 'hero' in sys.argv:
+if __name__ == '__main__' and 'hero' in sys.argv:
  sc.world.color=(.014,.016,.023)
  sc.cycles.samples=28
  light(-4,-4,7,650,(.99,.94,1),4,3)
@@ -126,7 +126,7 @@ if 'hero' in sys.argv:
  chip(0,-1.92,.1,2.95).rotation_euler=(radians(28),radians(-38),radians(-18))
  chip(4,1.82,.26,3.68).rotation_euler=(radians(14),radians(33),radians(12))
  render("hero",1440,1080)
-else:
+elif __name__ == '__main__':
  sc.render.film_transparent=True
  camera.data.type='ORTHO';camera.data.ortho_scale=2.04
  light(-3,-4,6,310,(.97,.98,1),3.6)
